@@ -34,12 +34,17 @@ jobs:
       # Momentum-burst / breakout scan for the Momentum setups page. If it fails, prices still get saved.
       - run: python scripts/update_setups.py
         continue-on-error: true
+      # Combined Minervini / O'Neil / Livermore / Qullamaggie rules for the Daily scan page, plus forward-test tracking.
+      # If it fails, prices and setups still get saved.
+      - run: python scripts/update_scan.py
+        continue-on-error: true
       - name: Commit if changed
         run: |
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
+          git add scan.js 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"
           # If you uploaded files while this ran, fetch them first, then push.
