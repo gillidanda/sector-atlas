@@ -1,0 +1,31 @@
+name: Backtest momentum setups
+
+on:
+  push:
+    branches: [backtest]
+    paths:
+      - "scripts/backtest.py"
+      - ".github/workflows/backtest.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas scikit-learn==1.9.1 joblib
+      - run: python scripts/backtest.py
+      - name: Save results
+        run: |
+          git config user.name "backtest-bot"
+          git config user.email "backtest-bot@users.noreply.github.com"
+          git add bt
+          git commit -m "Backtest results" || exit 0
+          git push origin HEAD:backtest
