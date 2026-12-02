@@ -93,8 +93,15 @@ def simulate_trade(df, ma10, ei, entry, stop0, raise_to_entry_low, exit_rule, n)
     # entry day: if bought with a buy-stop, the stop (yesterday's low) can be hit the same day
     if raise_to_entry_low:
         if l[ei] <= stop0:
-            return ei, stop0 / entry - 1, -1.0
-        stop = max(stop0, l[ei])
+            # Both the stop and the entry traded on the entry day. Daily bars hide the order, so use
+            # the usual OHLC path: if the open is nearer the low, the low came first (shakeout, then
+            # breakout -> filled after the low, stop not hit); otherwise the high came first -> stopped.
+            low_first = (o[ei] - l[ei]) <= (h[ei] - o[ei])
+            if not low_first:
+                return ei, stop0 / entry - 1, -1.0
+            stop = l[ei]
+        else:
+            stop = max(stop0, l[ei])
     else:
         stop = stop0
     half_done, part = False, 0.0
