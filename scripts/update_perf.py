@@ -4,9 +4,10 @@
 perf.js defines one global:  const PERF = {asOf, updated, d: {TICKER: {p, w, m, q, h}}}
   p = last close, w/m/q/h = % return over 1 week / 1 month / 3 months / 6 months.
 
-Prices come from Yahoo. Any NSE "Full Bhavcopy" files placed in nse-data/
-(sec_bhavdata_full_DDMMYYYY.csv) override Yahoo for those days, so the site shows
-NSE's official close as soon as you upload the file.
+Price history comes from the Dhan Data API (adjusted for splits and bonuses) when the
+Dhan secrets are set; Yahoo fills in any stock Dhan does not return, or everything if
+Dhan is not set up. Files in nse-data/ (NSE "Full Bhavcopy" uploads and the daily
+dhan_DDMMYYYY.csv) add or override the latest days.
 
 Run:  python scripts/update_perf.py
 """
@@ -116,6 +117,100 @@ def fetch(symbols):
 NSE_SERIES = {"EQ", "BE", "BZ", "SM", "ST", "E1", "IV", "RR", "GB", "GS"}
 
 
+HIST_URL = "https://api.dhan.co/v2/charts/historical"
+HIST_DAYS = 430  # a little over 14 months
+
+
+def fetch_dhan(tickers):
+    """{ticker: (close, volume)} daily history from Dhan; {} if Dhan is not set up or fails."""
+    import os
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date, timedelta
+    try:
+        import requests
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import dhan_prices as dp
+    except Exception as e:
+        print(f"Dhan history unavailable: {e}")
+        return {}
+    client_id = os.environ.get("DHAN_CLIENT_ID", "").strip()
+    if not client_id:
+        return {}
+    token = None
+    try:
+        token = dp.TOKEN_FILE.read_text().strip() or None
+    except OSError:
+        pass
+    if not token:
+        token = dp.get_token(client_id)
+    if not token:
+        print("Dhan history: no usable token, using Yahoo.")
+        return {}
+    try:
+        ids = dp.security_ids(tickers)
+    except Exception as e:
+        print(f"Dhan history: instrument list failed ({e}), using Yahoo.")
+        return {}
+
+    headers = {"access-token": token, "client-id": client_id, "Content-Type": "application/json",
+               "Accept": "application/json"}
+    frm = (date.today() - timedelta(days=HIST_DAYS)).isoformat()
+    to = (date.today() + timedelta(days=1)).isoformat()   # toDate is not inclusive
+    lock, last = threading.Lock(), [0.0]
+    refused = [0]
+
+    def wait_turn():  # stay under Dhan's 5 requests per second
+        with lock:
+            gap = 0.22 - (time.time() - last[0])
+            if gap > 0:
+                time.sleep(gap)
+            last[0] = time.time()
+
+    def one(item):
+        t, sid = item
+        if refused[0] >= 10:
+            return t, None
+        body = {"securityId": str(sid), "exchangeSegment": "NSE_EQ", "instrument": "EQUITY",
+                "expiryCode": 0, "oi": False, "fromDate": frm, "toDate": to}
+        for attempt in range(3):
+            wait_turn()
+            try:
+                r = requests.post(HIST_URL, headers=headers, json=body, timeout=30)
+            except Exception:
+                continue
+            if r.status_code == 429:
+                time.sleep(1 + attempt)
+                continue
+            if r.status_code in (401, 403):
+                refused[0] += 1
+                return t, None
+            if not r.ok:
+                return t, None
+            j = r.json()
+            ts, cl, vo = j.get("timestamp") or [], j.get("close") or [], j.get("volume") or []
+            if not ts or len(ts) != len(cl):
+                return t, None
+            idx = (pd.to_datetime(ts, unit="s", utc=True).tz_convert("Asia/Kolkata")
+                   .normalize().tz_localize(None))
+            close = pd.Series(cl, index=idx, dtype=float)
+            vol = pd.Series(vo if len(vo) == len(cl) else [float("nan")] * len(cl), index=idx, dtype=float)
+            keep = ~close.index.duplicated(keep="last")
+            return t, (close[keep].sort_index(), vol[keep].sort_index())
+        return t, None
+
+    out = {}
+    with ThreadPoolExecutor(4) as pool:
+        for t, res in pool.map(one, ids.items()):
+            if res is not None and len(res[0]):
+                out[t] = res
+    if refused[0] >= 10:
+        print("Dhan history: requests refused (token or Data API subscription); using Yahoo for the rest.")
+    print(f"Dhan history: {len(out)} of {len(tickers)} stocks.")
+    return out
+
+
 def load_nse(tickers):
     """Read nse-data/sec_bhavdata_full_*.csv -> {date: {ticker: (close, prev_close, volume)}}."""
     want, out = set(tickers), {}
@@ -188,9 +283,10 @@ def pick_as_of(series, coverage=0.85):
 
 def main():
     tickers = load_tickers()
-    got = {}
-    for i in range(0, len(tickers), BATCH):
-        got.update(fetch(tickers[i:i + BATCH]))
+    got = fetch_dhan(tickers)
+    todo = [t for t in tickers if t not in got]
+    for i in range(0, len(todo), BATCH):  # Yahoo for whatever Dhan did not return
+        got.update(fetch(todo[i:i + BATCH]))
     missing = [t for t in tickers if t not in got]
     if missing:  # one retry for anything a batch dropped
         for i in range(0, len(missing), BATCH):

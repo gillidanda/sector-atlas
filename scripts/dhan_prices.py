@@ -35,6 +35,8 @@ IST = timezone(timedelta(hours=5, minutes=30))
 SCRIP_MASTER = "https://images.dhan.co/api-data/api-scrip-master.csv"
 QUOTE_URL = "https://api.dhan.co/v2/marketfeed/quote"
 TOKEN_URL = "https://auth.dhan.co/app/generateAccessToken"
+# Token handed to update_perf.py in the same run; kept outside the repo, never committed
+TOKEN_FILE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_token"
 
 
 def log(msg):
@@ -130,6 +132,11 @@ def main():
     if not token:
         log("No usable Dhan token: skipping Dhan.")
         return
+    try:
+        TOKEN_FILE.write_text(token)
+        TOKEN_FILE.chmod(0o600)
+    except OSError:
+        pass
 
     tickers = load_tickers()
     ids = security_ids(tickers)
