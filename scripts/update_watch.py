@@ -94,7 +94,9 @@ def fetch(symbols):
             x = x.copy()
             x.columns = ["o", "h", "l", "c", "v"]
             x.index = pd.to_datetime(x.index).tz_localize(None).normalize()
-            out[s] = drop_live_bar(x)
+            x = drop_live_bar(x)
+            if len(x):
+                out[s] = x
     return out
 
 
