@@ -26,7 +26,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install yfinance pandas scikit-learn==1.9.1 joblib
+      - run: pip install yfinance pandas scikit-learn==1.9.1 joblib requests pyotp
+      # Today's prices from the paid Dhan Data API (skipped if the Dhan secrets are not set)
+      - run: python scripts/dhan_prices.py
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - run: python scripts/update_perf.py
       # Quarterly results for the hover card. If Yahoo refuses, prices still get saved.
       - run: python scripts/update_fund.py
@@ -44,6 +51,7 @@ jobs:
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
+          git add nse-data 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"
           # If you uploaded files while this ran, fetch them first, then push.
