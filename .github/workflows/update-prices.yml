@@ -37,6 +37,10 @@ jobs:
       # Next-day watchlist: Stockbee + Qullamaggie rules on every stock. If it fails, prices still get saved.
       - run: python scripts/update_watch.py
         continue-on-error: true
+      # Brooks + Trader's Handbook system: picks for tomorrow and a rule-based read of every chart.
+      # Uses only bars up to the last completed session. If it fails, prices still get saved.
+      - run: python scripts/update_system.py
+        continue-on-error: true
       - name: Commit if changed
         run: |
           git config user.name "price-bot"
@@ -44,6 +48,7 @@ jobs:
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
+          git add system.js system_charts.js 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"
           # If you uploaded files while this ran, fetch them first, then push.
