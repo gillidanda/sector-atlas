@@ -94,8 +94,17 @@ def fetch(symbols):
             x = x.copy()
             x.columns = ["o", "h", "l", "c", "v"]
             x.index = pd.to_datetime(x.index).tz_localize(None).normalize()
-            out[s] = x
+            out[s] = drop_live_bar(x)
     return out
+
+
+def drop_live_bar(x, now=None):
+    """Ignore today's bar while NSE is still trading (before 15:45 IST): it is not a finished candle."""
+    now = now or datetime.now(timezone.utc) + pd.Timedelta(hours=5, minutes=30)
+    today = pd.Timestamp(now.date())
+    if len(x) and x.index[-1] == today and (now.hour, now.minute) < (15, 45):
+        return x.iloc[:-1]
+    return x
 
 
 # ---------------------------------------------------------------- measures
@@ -211,7 +220,7 @@ def percentiles(ms):
 
 def build(data):
     """data: {sym: DataFrame}. Returns (rows, gated_count, as_of)."""
-    ms, as_of = {}, None
+    ms = {}
     for s, x in data.items():
         try:
             M = measures(x)
@@ -220,9 +229,9 @@ def build(data):
             continue
         if gate(M):
             ms[s] = M
-            d = x.index[-1]
-            as_of = d if as_of is None or d > as_of else as_of
-    # only stocks that traded on the latest session
+    # the session most stocks end on; stocks that didn't trade on it are left out
+    last = pd.Series([data[s].index[-1] for s in ms])
+    as_of = last.mode().max() if len(last) else None
     ms = {s: M for s, M in ms.items() if data[s].index[-1] == as_of}
     pct = percentiles(ms) if ms else {}
     rows = []
