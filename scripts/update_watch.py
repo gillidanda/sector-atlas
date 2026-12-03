@@ -235,6 +235,9 @@ def build(data):
     last = pd.Series([data[s].index[-1] for s in ms])
     print("last bar dates:", {str(k.date()): int(v) for k, v in last.value_counts().head(4).items()})
     as_of = last.mode().max() if len(last) else None
+    if as_of is not None and (last == as_of).mean() < 0.7:
+        print("Stocks disagree on the latest session (data still updating?), not publishing")
+        return [], 0, None
     ms = {s: M for s, M in ms.items() if data[s].index[-1] == as_of}
     pct = percentiles(ms) if ms else {}
     rows = []
