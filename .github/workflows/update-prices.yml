@@ -34,7 +34,13 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      # Price history from Dhan (Yahoo fills any gaps), then perf.js
       - run: python scripts/update_perf.py
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       # Quarterly results for the hover card. If Yahoo refuses, prices still get saved.
       - run: python scripts/update_fund.py
         continue-on-error: true
@@ -51,12 +57,4 @@ jobs:
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
-          git add nse-data 2>/dev/null || true
-          git diff --cached --quiet && exit 0
-          git commit -m "Update EOD prices"
-          # If you uploaded files while this ran, fetch them first, then push.
-          for i in 1 2 3; do
-            git pull --rebase -X theirs origin main && git push && exit 0
-            sleep 5
-          done
-          exit 1
+          git add nse-data
