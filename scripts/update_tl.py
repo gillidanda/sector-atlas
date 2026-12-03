@@ -128,7 +128,7 @@ def add_latest(bars, nse):
             bars[t] = pd.concat([x, pd.DataFrame({"o": [o], "h": [h], "l": [l], "c": [c], "v": [v]}, index=[d])])
 
 
-def nifty():
+def nifty(as_of=None):
     """Nifty 50 daily candles: Dhan (index id 13) first, then Yahoo."""
     try:
         import requests
@@ -160,12 +160,12 @@ def nifty():
                                       headers={"access-token": tok, "client-id": cid, "Content-Type": "application/json"})
                     v = ((q.json().get("data") or {}).get("IDX_I") or {}).get("13") or {}
                     lp, o = v.get("last_price"), v.get("ohlc") or {}
-                    now = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
-                    today = pd.Timestamp(now.date())
-                    if lp and now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and x.index[-1] < today:
-                        x.loc[today] = [o.get("open") or lp, o.get("high") or lp, o.get("low") or lp, lp]
-                except Exception:
-                    pass
+                    if as_of is not None and x.index[-1] < as_of and lp:
+                        x.loc[as_of] = [o.get("open") or lp, o.get("high") or lp, o.get("low") or lp, lp]
+                    elif x.index[-1] < (as_of or x.index[-1]):
+                        log(f"Nifty quote not usable: HTTP {q.status_code} {str(q.text)[:200]}")
+                except Exception as e:
+                    log(f"Nifty quote failed: {e}")
                 log(f"Nifty from Dhan: {len(x)} days, last {x.index[-1].date()}")
                 return x
     except Exception as e:
@@ -470,12 +470,12 @@ def main():
         bars.update(yahoo(missing))
     add_latest(bars, nse_days(tickers))
 
-    nx = nifty()
-    if nx is None or len(nx) < 60:
-        sys.exit("No Nifty data: keeping the old tl.js")
     # every stock measured on the same day: the latest day most stocks have
     counts = pd.Series([x.index[-1] for x in bars.values() if len(x)]).value_counts()
     as_of = max(d for d, n in counts.items() if n >= 0.7 * counts.max())
+    nx = nifty(as_of)
+    if nx is None or len(nx) < 60:
+        sys.exit("No Nifty data: keeping the old tl.js")
     nx = nx[nx.index <= as_of]
     if nx.index[-1] != as_of:
         log(f"Note: Nifty's last day is {nx.index[-1].date()}, stocks {as_of.date()}")
@@ -534,7 +534,8 @@ def main():
     fund = load_fund()
 
     out = []
-    for r in df.to_dict("records"):
+    for r, rk_, inr_ in zip(rows, df["rk"], df["inrank"]):   # original dicts keep None as None
+        r = {**r, "rk": int(rk_), "inrank": float(inr_)}
         sr = sub_rank.get(r["sub"])
         T = bool(sr is not None and sr >= 0.75 and r["inrank"] <= 3)
         gs, ge, pp = growth(fund.get(r["s"]))
@@ -542,7 +543,7 @@ def main():
         E = len(r["ed"]) >= 1
         R = bool(r["rk"] >= 80 and (r["rsup"] or r["rsnh"]))
         st = r["set"]
-        S = st is not None and r["rej"] is None
+        S = st is not None   # a rejected base never produces a base setup; other setups still count
         # late cycle: skip laggards only now breaking out
         if S and cycle["phase"] == "Late cycle" and r["rk"] < 85 and st["st"] in ("Base breakout", "Base"):
             S, r["rej"] = False, "Laggard breaking out late in the cycle"
@@ -557,6 +558,11 @@ def main():
         if st:
             row.update(st)
         out.append(row)
+
+    for k in ("T", "G", "E", "R", "S"):
+        log(f"  {k} passes: {sum(1 for x in out if x[k])}")
+    log(f"  setups found: {sum(1 for r in rows if r['set'])}, rejected: {sum(1 for r in rows if r['rej'])}, stage 2: {sum(1 for r in rows if r['stage2'])}")
+    log("  score spread: " + str(pd.Series([x["sc"] for x in out]).value_counts().sort_index().to_dict()))
 
     def prio(x):  # strongest theme, most edges and RS, closest to the pivot
         return (-(x["ths"] or 0) * 0.3 - len(x["ed"]) * 8 - x["rk"] * 0.4 + abs(x.get("dp", 9)) * 3)
