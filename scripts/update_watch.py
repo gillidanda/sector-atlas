@@ -69,6 +69,7 @@ MIN_BARS = 130
 MIN_VALUE = 5e7      # Rs 5 crore average daily traded value
 MIN_PRICE = 20
 MAX_ROWS = 120
+NSE_SERIES = {"EQ", "BE", "BZ", "SM", "ST"}
 
 
 # ---------------------------------------------------------------- data
@@ -107,6 +108,49 @@ def drop_live_bar(x, now=None):
     if len(x) and x.index[-1] == today and (now.hour, now.minute) < (15, 45):
         return x.iloc[:-1]
     return x
+
+
+def load_nse():
+    """Official NSE bhavcopy bars from nse-data/ -> {date: {ticker: (o, h, l, c, v, prev_close)}}."""
+    out = {}
+    for f in sorted((ROOT / "nse-data").glob("*.csv")):
+        try:
+            df = pd.read_csv(f, skipinitialspace=True, dtype=str)
+            df.columns = [c.strip() for c in df.columns]
+            df = df.apply(lambda c: c.str.strip())
+            df = df[df["SERIES"].isin(NSE_SERIES)]
+            day = {}
+            for r in df.itertuples(index=False):
+                if r.SYMBOL not in day:
+                    day[r.SYMBOL] = tuple(float(x) for x in (r.OPEN_PRICE, r.HIGH_PRICE, r.LOW_PRICE,
+                                                              r.CLOSE_PRICE, r.TTL_TRD_QNTY, r.PREV_CLOSE))
+            if day:
+                date = pd.to_datetime(df["DATE1"].iloc[0], format="%d-%b-%Y")
+                out.setdefault(date, {}).update(day)
+        except Exception as e:  # a bad file must never stop the scan
+            print(f"Skipping {f.name}: {e}")
+    return out
+
+
+def fill_from_nse(data, nse):
+    """Add NSE's official bar for any day Yahoo is missing (Yahoo drops recent days mid-session).
+    Only when NSE's previous close matches Yahoo's last close within 3% (no unadjusted split)."""
+    added = 0
+    for date in sorted(nse):
+        for s, x in list(data.items()):
+            bar = nse[date].get(s)
+            if bar is None or date in x.index:
+                continue
+            before = x[x.index < date]
+            if not len(before) or (len(x) and x.index[-1] > date):
+                continue
+            o, h, l, c, v, prev = bar
+            if min(o, h, l, c) <= 0 or prev <= 0 or abs(prev / float(before.c.iloc[-1]) - 1) > 0.03:
+                continue
+            data[s] = pd.concat([x, pd.DataFrame(dict(o=[o], h=[h], l=[l], c=[c], v=[v]), index=[date])])
+            added += 1
+    print(f"NSE files filled {added} missing bars")
+    return data
 
 
 # ---------------------------------------------------------------- measures
@@ -317,6 +361,7 @@ def main():
     for k in range(0, len(syms), BATCH):
         data.update(fetch(syms[k:k + BATCH]))
         print(f"  {min(k + BATCH, len(syms))}/{len(syms)}")
+    data = fill_from_nse(data, load_nse())
     raw = pd.Series([x.index[-1] for x in data.values()]).value_counts().head(4)
     print("raw last dates:", {str(k.date()): int(v) for k, v in raw.items()})
     rows, g, as_of = build(data)
