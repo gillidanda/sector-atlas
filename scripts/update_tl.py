@@ -335,9 +335,9 @@ def analyse(t, x, nx, ndown):
             break
     if hv_i is not None:
         edges.append("HV1")
-    if np.isfinite(L(v50)) and len(v50) > 25 and L(v50) > float(v50.iloc[-21]) * 1.10:
+    if np.isfinite(L(v50)) and len(v50) > 25 and L(v50) > float(v50.iloc[-21]) * 1.20:
         edges.append("Rising volume")
-    spikes = int(((v > 3 * v50.shift(1)) & up).iloc[-60:].sum())
+    spikes = int(((v > 4 * v50.shift(1)) & up & (cr > 0.5)).iloc[-60:].sum())
     if spikes >= 2:
         edges.append("Volume spikes")
     tight = ((rng / c * 100 < 0.6 * adr) & (v < 0.75 * v50)).iloc[-10:].sum()
@@ -352,9 +352,11 @@ def analyse(t, x, nx, ndown):
             break
     if ma_hold:
         edges.append("Holds " + ma_hold)
-    fwd_hi = h[::-1].rolling(63, min_periods=1).max()[::-1]      # highest high in the next 63 days
-    best = float(((fwd_hi / l - 1) * 100).iloc[-126:].max())
-    if best >= 30:
+    # 30%+ run into a high made in the last 3 months, and still holding most of it
+    hi63 = float(h.iloc[-63:].max())
+    i_h = len(h) - 63 + int(np.argmax(h.iloc[-63:].values))
+    lo_before = float(l.iloc[max(0, i_h - 63):i_h + 1].min())
+    if pct(hi63, lo_before) >= 30 and last >= hi63 * 0.8:
         edges.append("Big prior move")
     gap = (o > h.shift(1)) & (o >= c.shift(1) * 1.04) & (v >= 1.5 * v50.shift(1))
     gaps6 = int(gap.iloc[-126:].sum())
@@ -384,7 +386,7 @@ def analyse(t, x, nx, ndown):
             reject = "Wide, loose base with heavy-volume down days"
         else:
             sw = float(h.iloc[-11:-1].max())            # right-side swing high (consolidation pivot)
-            stop = float(l.iloc[-10:].min())
+            stop = float(l.iloc[-5:].min())             # below the recent higher low
             if ma_hold == "21 EMA" or abs(pct(stop, L(e21))) < 2:
                 stop = min(stop, L(e21) * 0.99)
             if last > hi * 0.999 and v.iloc[-1] >= 1.25 * v50.iloc[-1]:
@@ -482,7 +484,7 @@ def main():
     cycle = market_cycle(nx)
     nchg = nx["c"].pct_change()
     ndown = list(nchg[nchg <= -0.005].index[-60:])
-    nifty_down_today = bool(nchg.iloc[-1] < 0)
+    nifty_down_today = bool(nchg.iloc[-1] <= -0.003)
 
     rows, above = [], {"a21": 0, "a50": 0, "a200": 0, "n": 0}
     for t, x in bars.items():

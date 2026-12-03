@@ -652,7 +652,7 @@ function setupsHTML(){
 
 /* ---------- TraderLion growth scan (tl.js, built daily by scripts/update_tl.py) ---------- */
 const TLD=typeof TL!=='undefined'?TL:null;
-const TLL=[['T','Theme: in a top-25% sub-sector by 3-month strength, and a top-3 name in it'],['I','Innovation: a standout product or catalyst. Not in the data: judge it yourself'],['G','Growth: latest quarter sales or EPS up 25%+ year on year'],['E','Edges: at least one (HV1, rising volume, volume spikes, tight & quiet, holds a key average, big prior move, early gap-up, RS in corrections)'],['R','Relative strength: top 20% 3-month return, and RS line rising or at a new high'],['S','Setup: base, launch pad, gapper or key-average pullback with a stop of 8% or less']];
+const TLL=[['T','Theme: in a top-25% sub-sector by 3-month strength, and a top-3 name in it'],['I','Innovation: a standout product or catalyst. Not in the data: judge it yourself'],['G','Growth: latest quarter sales or EPS up 25%+ year on year'],['E','Edges: at least one (HV1, rising 50-day volume, 4× volume spikes, tight & quiet days, holds a key average, 30%+ prior move, early gap-up, RS in corrections)'],['R','Relative strength: top 20% 3-month return, and RS line rising or at a new high'],['S','Setup: base, launch pad, gapper or key-average pullback with a stop of 8% or less']];
 function tlLetters(r){
   return '<span class="tlg">'+TLL.map(([k,d])=>{
     const v=k==='I'?null:r[k];
@@ -719,7 +719,7 @@ function tlHTML(){
   else{
     h+='<section class="perf"><h2>HV1 today</h2><p class="lead">Highest volume in a year on an up day, closing in the top 60% of the range.</p><div class="tools">'+copyBtn('tlh')+'</div>'+tlMini(TLD.hv1,'tlh',['volx','cr'])+'</section>';
     h+='<section class="perf"><h2>Gap-ups of 5%+</h2><p class="lead">Opened 5% or more above yesterday’s close, on volume at least 1.25× average.</p><div class="tools">'+copyBtn('tlg')+'</div>'+tlMini(TLD.gaps,'tlg',['gap','volx'])+'</section>';
-    h+='<section class="perf"><h2>Strong closes on a Nifty down day</h2><p class="lead">'+(TLD.niftyDown?'Nifty fell today; these rose and closed in the top 30% of their range.':'Nifty did not fall today, so this list is empty.')+'</p><div class="tools">'+copyBtn('tlc')+'</div>'+tlMini(TLD.hcr,'tlc',['cr','volx'])+'</section>';
+    h+='<section class="perf"><h2>Strong closes on a Nifty down day</h2><p class="lead">'+(TLD.niftyDown?'Nifty fell 0.3% or more today; these rose and closed in the top 30% of their range.':'Nifty did not fall 0.3% or more today, so this list is empty.')+'</p><div class="tools">'+copyBtn('tlc')+'</div>'+tlMini(TLD.hcr,'tlc',['cr','volx'])+'</section>';
   }
   h+='<section class="perf guide"><h2>The rules</h2>'+
    '<details class="rules" open><summary>Market cycle (Nifty 50)</summary><ol><li>ON when Nifty closes above its 21 EMA.</li><li>OFF after 2 closes below the 21 EMA, the second also below the prior day’s low.</li><li>Days 1–3: best reward-to-risk. Days 4–6: stress test. After about 8 weeks: late cycle, so laggard breakouts are dropped.</li></ol></details>'+

@@ -75,12 +75,3 @@ jobs:
             sleep 5
           done
           exit 1
-      # Temporary: keep the day's candles for 1 day so the scanner can be checked.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        continue-on-error: true
-        with:
-          name: candles
-          path: ${{ runner.temp }}/dhan_ohlc.pkl
-          retention-days: 1
-          if-no-files-found: ignore
