@@ -17,7 +17,7 @@ def wait():
 def one(item):
     t, sid = item
     body = {"securityId": str(sid), "exchangeSegment": "NSE_EQ", "instrument": "EQUITY", "expiryCode": 0,
-            "oi": False, "fromDate": "2014-12-01", "toDate": "2016-01-05"}
+            "oi": False, "fromDate": "2015-12-01", "toDate": "2019-01-05"}
     for a in range(4):
         wait()
         try: r = requests.post("https://api.dhan.co/v2/charts/historical", json=body, headers=H, timeout=60)
@@ -28,10 +28,13 @@ def one(item):
         if not j.get("timestamp"): return t, None
         idx = pd.to_datetime(j["timestamp"], unit="s", utc=True).tz_convert("Asia/Kolkata").normalize().tz_localize(None)
         x = pd.DataFrame({"c": j["close"], "v": j["volume"]}, index=idx)
-        a0 = x[x.index < "2015-01-01"]; a1 = x[(x.index >= "2015-01-01") & (x.index < "2016-01-01")]
-        if not len(a0) or not len(a1): return t, None
-        vt = (a1["c"] * a1["v"]).iloc[-60:].median()
-        return t, [round(float(a0["c"].iloc[-1]), 2), round(float(a1["c"].iloc[-1]), 2), round(float(a1["c"].max()), 2), round(float(vt) / 1e7, 2)]
+        res = {}
+        for y in (2016, 2017, 2018):
+            a0 = x[x.index < f"{y}-01-01"]; a1 = x[(x.index >= f"{y}-01-01") & (x.index < f"{y+1}-01-01")]
+            if len(a0) and len(a1) and a0.index[-1] >= pd.Timestamp(f"{y-1}-12-20"):
+                vt = (a1["c"] * a1["v"]).iloc[-60:].median()
+                res[y] = [round(float(a0["c"].iloc[-1]), 2), round(float(a1["c"].iloc[-1]), 2), round(float(vt) / 1e7, 2)]
+        return t, res or None
     return t, None
 out = {}
 with ThreadPoolExecutor(4) as ex:
