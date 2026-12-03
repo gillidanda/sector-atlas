@@ -1,0 +1,23 @@
+name: Preview next-day watchlist (temporary, branch only)
+on:
+  push:
+    branches: [watch-nse-fill]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - run: python scripts/update_watch.py
+      - run: |
+          git config user.name "price-bot"
+          git config user.email "price-bot@users.noreply.github.com"
+          git add watch.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Preview watch.js [skip ci]"
+          git push
