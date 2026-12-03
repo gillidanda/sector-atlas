@@ -231,6 +231,7 @@ def build(data):
             ms[s] = M
     # the session most stocks end on; stocks that didn't trade on it are left out
     last = pd.Series([data[s].index[-1] for s in ms])
+    print("last bar dates:", {str(k.date()): int(v) for k, v in last.value_counts().head(4).items()})
     as_of = last.mode().max() if len(last) else None
     ms = {s: M for s, M in ms.items() if data[s].index[-1] == as_of}
     pct = percentiles(ms) if ms else {}
@@ -311,6 +312,8 @@ def main():
     for k in range(0, len(syms), BATCH):
         data.update(fetch(syms[k:k + BATCH]))
         print(f"  {min(k + BATCH, len(syms))}/{len(syms)}")
+    raw = pd.Series([x.index[-1] for x in data.values()]).value_counts().head(4)
+    print("raw last dates:", {str(k.date()): int(v) for k, v in raw.items()})
     rows, g, as_of = build(data)
     if as_of is None:
         print("No data, keeping the old file")
