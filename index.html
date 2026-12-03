@@ -595,7 +595,7 @@ function nextdayHTML(){
     rs.forEach((r,i)=>{
       const m=TK[r.s];
       const why=parts.map((p,j)=>p.replace(' /',': '+r.k[j]+' of ')).join('\n')+(r.m==='SB+QM'?'\nBoth methods: +5':'')+'\nNR7: '+(r.nr7?'yes':'no')+', inside day: '+(r.ins?'yes':'no')+'\nTI65 '+r.ti+', 1/3/6-month rank '+r.rs+', prior move +'+r.run+'%, high '+r.dh+' days ago at '+inr(r.pv);
-      h+='<tr><td>'+(i+1)+'</td><td class="tl">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+'</td>'+
+      h+='<tr><td>'+(i+1)+'</td><td class="tl" style="white-space:nowrap">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+'</td>'+
         '<td class="tl">'+(m?esc(m.sub)+'<span class="sectag"> · '+esc(m.sec)+'</span>':'–')+'</td>'+
         '<td class="tl" title="'+esc(NDM[r.m])+'">'+esc(r.m)+'</td>'+
         '<td class="tl" title="'+esc(why)+'"><span class="rbar"><i style="width:'+r.sc+'%"></i></span>'+r.sc+'<span class="grd '+r.gr+'">'+r.gr+'</span></td>'+
