@@ -165,8 +165,11 @@ def main():
         ltp = q.get("last_price")
         if not sym or not ltp:
             continue
+        o = q.get("ohlc") or {}
         rows.append({"SYMBOL": sym, "SERIES": "EQ", "DATE1": today, "PREV_CLOSE": 0,
-                     "CLOSE_PRICE": ltp, "TTL_TRD_QNTY": q.get("volume") or 0})
+                     "CLOSE_PRICE": ltp, "TTL_TRD_QNTY": q.get("volume") or 0,
+                     "OPEN_PRICE": o.get("open") or "", "HIGH_PRICE": o.get("high") or "",
+                     "LOW_PRICE": o.get("low") or ""})
     if len(rows) < 0.7 * len(tickers):
         log(f"Only {len(rows)} Dhan quotes: not saved.")
         return
@@ -174,7 +177,8 @@ def main():
     OUT_DIR.mkdir(exist_ok=True)
     out = OUT_DIR / f"dhan_{trade_day.strftime('%d%m%Y')}.csv"
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["SYMBOL", "SERIES", "DATE1", "PREV_CLOSE", "CLOSE_PRICE", "TTL_TRD_QNTY"])
+        w = csv.DictWriter(f, fieldnames=["SYMBOL", "SERIES", "DATE1", "PREV_CLOSE", "CLOSE_PRICE", "TTL_TRD_QNTY",
+                                           "OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE"])
         w.writeheader()
         w.writerows(rows)
     log(f"Saved {len(rows)} Dhan prices to {out.name}.")

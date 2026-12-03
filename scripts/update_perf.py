@@ -119,6 +119,8 @@ NSE_SERIES = {"EQ", "BE", "BZ", "SM", "ST", "E1", "IV", "RR", "GB", "GS"}
 
 HIST_URL = "https://api.dhan.co/v2/charts/historical"
 HIST_DAYS = 430  # a little over 14 months
+OHLC = {}        # {ticker: DataFrame o,h,l,c,v} from Dhan, cached for update_tl.py
+OHLC_FILE = Path(__import__("os").environ.get("RUNNER_TEMP", "/tmp")) / "dhan_ohlc.pkl"
 
 
 def fetch_dhan(tickers):
@@ -197,6 +199,13 @@ def fetch_dhan(tickers):
             close = pd.Series(cl, index=idx, dtype=float)
             vol = pd.Series(vo if len(vo) == len(cl) else [float("nan")] * len(cl), index=idx, dtype=float)
             keep = ~close.index.duplicated(keep="last")
+            try:  # full candles, saved for the TraderLion scanner (scripts/update_tl.py)
+                op, hi, lo = j.get("open") or [], j.get("high") or [], j.get("low") or []
+                if len(op) == len(hi) == len(lo) == len(cl):
+                    OHLC[t] = pd.DataFrame({"o": op, "h": hi, "l": lo, "c": cl, "v": vol.values},
+                                           index=idx, dtype=float)[keep].sort_index()
+            except Exception:
+                pass
             return t, (close[keep].sort_index(), vol[keep].sort_index())
         return t, None
 
@@ -208,6 +217,11 @@ def fetch_dhan(tickers):
     if refused[0] >= 10:
         print("Dhan history: requests refused (token or Data API subscription); using Yahoo for the rest.")
     print(f"Dhan history: {len(out)} of {len(tickers)} stocks.")
+    if OHLC:
+        try:
+            pd.to_pickle(OHLC, OHLC_FILE)
+        except Exception as e:
+            print(f"Could not cache candles: {e}")
     return out
 
 

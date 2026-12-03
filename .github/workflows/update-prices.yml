@@ -50,6 +50,14 @@ jobs:
       # Next-day watchlist: Stockbee + Qullamaggie rules on every stock. If it fails, prices still get saved.
       - run: python scripts/update_watch.py
         continue-on-error: true
+      # TraderLion growth scan (market cycle, TIGERS, setups). If it fails, prices still get saved.
+      - run: python scripts/update_tl.py
+        continue-on-error: true
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - name: Commit if changed
         run: |
           git config user.name "price-bot"
@@ -57,4 +65,5 @@ jobs:
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
+          git add tl.js 2>/dev/null || true
           git add nse-data
