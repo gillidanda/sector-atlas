@@ -317,10 +317,6 @@ def main():
     for k in range(0, len(syms), BATCH):
         data.update(fetch(syms[k:k + BATCH]))
         print(f"  {min(k + BATCH, len(syms))}/{len(syms)}")
-    try:  # share the download with update_system.py, which runs next in the same job
-        pd.to_pickle(data, "/tmp/sa_ohlc.pkl")
-    except Exception as e:
-        print("could not cache prices:", e)
     raw = pd.Series([x.index[-1] for x in data.values()]).value_counts().head(4)
     print("raw last dates:", {str(k.date()): int(v) for k, v in raw.items()})
     rows, g, as_of = build(data)
