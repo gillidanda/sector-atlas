@@ -34,12 +34,16 @@ jobs:
       # Momentum-burst / breakout scan for the Momentum setups page. If it fails, prices still get saved.
       - run: python scripts/update_setups.py
         continue-on-error: true
+      # Next-day watchlist: Stockbee + Qullamaggie rules on every stock. If it fails, prices still get saved.
+      - run: python scripts/update_watch.py
+        continue-on-error: true
       - name: Commit if changed
         run: |
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
+          git add watch.js 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"
           # If you uploaded files while this ran, fetch them first, then push.
