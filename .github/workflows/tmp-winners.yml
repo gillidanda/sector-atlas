@@ -4,23 +4,22 @@ on:
     branches: [dhan-history-tmp]
 permissions:
   contents: write
-  actions: read
 jobs:
   run:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: ohlcv
-          run-id: 47271041577
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pandas requests pyotp
+      - run: python tmpjob/winners.py
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - run: |
-          ls -la dl
-          mkdir -p delivery && mv dl/nse_daily_ohlcv_dhan.zip delivery/ && mv dl/index.csv delivery/
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add delivery
-          git commit -m "Temporary: OHLCV zip for download [skip ci]"
-          git push
+          git add delivery/indices
+          git commit -m "Temporary: index CSVs [skip ci]" && git push
