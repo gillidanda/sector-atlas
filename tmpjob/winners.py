@@ -8,7 +8,7 @@ tok = dp.get_token(cid)
 H = {"access-token": tok, "client-id": cid, "Content-Type": "application/json"}
 m = pd.read_csv("https://images.dhan.co/api-data/api-scrip-master.csv", dtype=str, low_memory=False)
 ix = m[(m.SEM_EXM_EXCH_ID == "NSE") & (m.SEM_INSTRUMENT_NAME == "INDEX")]
-print(ix[["SEM_SMST_SECURITY_ID", "SEM_TRADING_SYMBOL", "SEM_CUSTOM_SYMBOL"]].to_string()[:6000])
+
 want = {"NIFTY 50": ["NIFTY", "NIFTY 50"], "NIFTY SMALLCAP 100": ["NIFTY SMLCAP 100", "NIFTY SMALLCAP 100", "NIFTYSMLCAP100"],
         "NIFTY SMALLCAP 250": ["NIFTY SMLCAP 250", "NIFTY SMALLCAP 250", "NIFTYSMLCAP250"],
         "NIFTY MIDCAP 100": ["NIFTY MIDCAP 100", "NIFTYMIDCAP100"], "NIFTY 500": ["NIFTY 500", "NIFTY500"]}
@@ -33,6 +33,15 @@ for name, alts in want.items():
             "securityId": str(sid), "exchangeSegment": "IDX_I", "instrument": "INDEX", "expiryCode": 0, "oi": False,
             "fromDate": frm, "toDate": to})
         j = r.json() if r.ok else {}
+        if not j.get("timestamp") and frm.startswith("2023"):
+            print("  resp", r.status_code, r.text[:300], flush=True)
+            for body in ({"securityId": int(sid), "exchangeSegment": "IDX_I", "instrument": "INDEX", "fromDate": frm, "toDate": to},
+                         {"securityId": str(sid), "exchangeSegment": "IDX_I", "instrument": "INDEX", "expiryCode": 0, "fromDate": "2026-01-01", "toDate": "2026-12-04"}):
+                time.sleep(0.4)
+                r2 = requests.post("https://api.dhan.co/v2/charts/historical", headers=H, timeout=90, json=body)
+                print("  try", body, r2.status_code, r2.text[:200], flush=True)
+                if r2.ok and r2.json().get("timestamp"):
+                    j = r2.json(); break
         if not j.get("timestamp"):
             if parts: break
             continue
