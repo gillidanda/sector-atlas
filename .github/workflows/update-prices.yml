@@ -41,7 +41,9 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
-      # Quarterly results for the hover card. If Yahoo refuses, prices still get saved.
+      # Member stocks of each index (NSE files, refreshed weekly). If it fails, the old lists are kept.
+      - run: python scripts/update_members.py
+        continue-on-error: true
       # Index performance table (Indices page) from Dhan. If it fails, prices still get saved.
       - run: python scripts/update_indices.py
         continue-on-error: true
@@ -50,6 +52,7 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      # Quarterly results for the hover card. If Yahoo refuses, prices still get saved.
       - run: python scripts/update_fund.py
         continue-on-error: true
       # Momentum-burst / breakout scan for the Momentum setups page. If it fails, prices still get saved.
@@ -58,14 +61,6 @@ jobs:
       # Next-day watchlist: Stockbee + Qullamaggie rules on every stock. If it fails, prices still get saved.
       - run: python scripts/update_watch.py
         continue-on-error: true
-      # TraderLion growth scan (market cycle, TIGERS, setups). If it fails, prices still get saved.
-      - run: python scripts/update_tl.py
-        continue-on-error: true
-        env:
-          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
-          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
-          DHAN_PIN: ${{ secrets.DHAN_PIN }}
-          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - name: Commit if changed
         run: |
           git config user.name "price-bot"
@@ -73,8 +68,7 @@ jobs:
           git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
-          git add tl.js 2>/dev/null || true
-          git add indices.js data/nse_index_hist.json 2>/dev/null || true
+          git add indices.js data/nse_index_hist.json data/index_members.json 2>/dev/null || true
           git add nse-data 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"

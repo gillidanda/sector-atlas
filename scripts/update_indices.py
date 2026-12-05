@@ -282,6 +282,14 @@ def main():
         groups.setdefault(grp, []).append(m)
     if not groups:
         sys.exit("No index data: keeping the old indices.js")
+    try:   # member stocks of each index (scripts/update_members.py)
+        mem = json.loads((ROOT / "data" / "index_members.json").read_text()).get("m", {})
+        for g in groups.values():
+            for r in g:
+                if mem.get(r["n"]):
+                    r["k"] = mem[r["n"]]
+    except Exception as e:
+        log(f"No member lists: {e}")
     dates = pd.Series([r["dt"] for g in groups.values() for r in g]).value_counts()
     payload = {"asOf": dates.index[0], "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                "g": [{"n": k, "x": v} for k, v in groups.items()]}
