@@ -74,7 +74,7 @@ jobs:
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
           git add tl.js 2>/dev/null || true
-          git add indices.js 2>/dev/null || true
+          git add indices.js data/nse_index_hist.json 2>/dev/null || true
           git add nse-data 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"

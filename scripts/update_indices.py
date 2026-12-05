@@ -5,9 +5,9 @@ Daily closes of the main NSE/BSE indices from Dhan (segment IDX_I), returns work
 the same way as the stock table (update_perf.py): calendar windows, base = last close on
 or before the cut-off date.
 
-Only indices Dhan carries are listed. The 11 sectoral indices NSE launched in June 2026
-(Power, Capital Goods, Hospitals, ...) and Nifty Chemicals are not in Dhan yet: add them
-to INDICES with their Dhan security id once they appear in the scrip master.
+Indices Dhan does not carry (NSE's June 2026 sectoral indices, Chemicals, Cement, Housing
+Finance, Smallcap 500) come from NSE's own daily index file, ind_close_all_DDMMYYYY.csv.
+Their history is kept in data/nse_index_hist.json and grows by one day each run.
 
 Run after dhan_prices.py / update_perf.py (reuses the saved Dhan token).
 """
@@ -52,6 +52,21 @@ INDICES = [
     ("Thematic", "Nifty Housing", 814), ("Thematic", "Nifty India Digital", 473), ("Thematic", "Nifty India Tourism", 815),
     ("Thematic", "Nifty Transport & Logistics", 830), ("Thematic", "Nifty Rural", 825), ("Thematic", "Nifty IPO", 816),
 ]
+# (group, display name, name in NSE's daily file) -- not in Dhan
+NSE_EXTRA = [
+    ("Broad market", "Nifty Smallcap 500", "Nifty Smallcap 500"),
+    ("Sectoral", "Nifty NBFC", "Nifty NBFC"), ("Sectoral", "Nifty Housing Finance", "Nifty Housing Finance"),
+    ("Sectoral", "Nifty Insurance", "Nifty Insurance"), ("Sectoral", "Nifty Hospitals", "Nifty Hospitals"),
+    ("Sectoral", "Nifty Chemicals", "Nifty Chemicals"), ("Sectoral", "Nifty Cement", "Nifty Cement"),
+    ("Sectoral", "Nifty Power", "Nifty Power"), ("Sectoral", "Nifty Capital Goods", "Nifty Capital Goods"),
+    ("Sectoral", "Nifty Construction", "Nifty Construction"), ("Sectoral", "Nifty Telecommunications", "Nifty Telecommunications"),
+    ("Sectoral", "Nifty Consumer Services", "Nifty Consumer Services"), ("Sectoral", "Nifty Retail", "Nifty Retail"),
+    ("Sectoral", "Nifty Commercial & Transport Services", "Nifty Commercial & Transport Services"),
+]
+NSE_HIST = ROOT / "data" / "nse_index_hist.json"
+NSE_URL = "https://nsearchives.nseindia.com/content/indices/ind_close_all_{}.csv"
+NSE_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+          "Accept": "*/*", "Referer": "https://www.nseindia.com/"}
 PERIODS = {"w": pd.DateOffset(weeks=1), "m": pd.DateOffset(months=1), "q": pd.DateOffset(months=3),
            "h": pd.DateOffset(months=6), "y": pd.DateOffset(years=1)}
 
@@ -115,6 +130,70 @@ def todays_quotes(h, ids):
         return {}
 
 
+def nse_day(sess, d):
+    """One NSE daily index file -> {lower-case name: [o, h, l, c]}, {} if none (holiday), None on error."""
+    import io
+    try:
+        r = sess.get(NSE_URL.format(d.strftime("%d%m%Y")), timeout=20)
+    except Exception:
+        return None
+    if r.status_code == 404 or (r.ok and not r.text.startswith("Index Name")):
+        return {}
+    if not r.ok:
+        return None
+    df = pd.read_csv(io.StringIO(r.text))
+    out = {}
+    num = lambda v: float(v) if str(v).strip() not in ("", "-", "nan") else None
+    for _, x in df.iterrows():
+        c = num(x["Closing Index Value"])
+        if c:
+            o, hh, l = num(x["Open Index Value"]), num(x["High Index Value"]), num(x["Low Index Value"])
+            out[str(x["Index Name"]).strip().lower()] = [o or c, hh or c, l or c, c]
+    return out
+
+
+def nse_extra(as_of):
+    """Daily history of NSE_EXTRA indices from NSE's files, cached in data/nse_index_hist.json."""
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        cache = json.loads(NSE_HIST.read_text())
+    except Exception:
+        cache = {"seen": [], "d": {}}
+    seen, hist = set(cache.get("seen", [])), cache.get("d", {})
+    end = as_of or pd.Timestamp(date.today())
+    days = [d for d in pd.bdate_range(end - pd.Timedelta(days=400), end) if d.strftime("%Y-%m-%d") not in seen]
+    days = days[-320:]
+    want = {n.lower() for _, _, n in NSE_EXTRA}
+    sess = requests.Session(); sess.headers.update(NSE_UA)
+    got = errors = 0
+    with ThreadPoolExecutor(4) as ex:
+        for d, day in zip(days, ex.map(lambda d: nse_day(sess, d), days)):
+            if day is None:
+                errors += 1
+                continue
+            key = d.strftime("%Y-%m-%d")
+            if not day and d >= end - pd.Timedelta(days=4):
+                continue   # recent day with no file yet: try again next run, don't mark it a holiday
+            seen.add(key)
+            for n in want:
+                if n in day:
+                    hist.setdefault(n, {})[key] = day[n]
+            got += bool(day)
+    log(f"NSE index files: {got} new days read, {errors} errors, {len(days)} tried")
+    seen = sorted(k for k in seen if k >= (end - pd.Timedelta(days=430)).strftime("%Y-%m-%d"))
+    for n in hist:
+        hist[n] = {k: v for k, v in sorted(hist[n].items()) if k >= seen[0]} if seen else hist[n]
+    NSE_HIST.parent.mkdir(exist_ok=True)
+    NSE_HIST.write_text(json.dumps({"seen": seen, "d": hist}, separators=(",", ":")))
+    out = {}
+    for _, name, n in NSE_EXTRA:
+        h = hist.get(n.lower())
+        if h and len(h) >= 5:
+            x = pd.DataFrame(list(h.values()), index=pd.to_datetime(list(h.keys())), columns=["o", "h", "l", "c"], dtype=float).sort_index()
+            out[name] = x
+    return out
+
+
 def metrics(x):
     c = x["c"]
     last_d, last = c.index[-1], float(c.iloc[-1])
@@ -169,6 +248,11 @@ def main():
                     x.loc[today] = [o.get("open") or lp, max(o.get("high") or lp, lp), min(o.get("low") or lp, lp), lp]
                     added += 1
         log(f"Added today's close from quotes for {added} of {len(behind)} indices")
+    try:
+        extra = nse_extra(as_of)
+    except Exception as e:
+        log(f"NSE index files failed: {e}")
+        extra = {}
     groups = {}
     for grp, name, sid in INDICES:
         if sid not in data:
@@ -178,6 +262,15 @@ def main():
         if sid == 21:
             m["vix"] = 1
         groups.setdefault(grp, []).append(m)
+    for grp, name, _ in NSE_EXTRA:
+        x = extra.get(name)
+        if x is None or len(x) < 5:
+            log(f"{name}: no NSE data")
+            continue
+        m = metrics(x)
+        m["n"], m["src"] = name, "NSE"
+        m["since"] = x.index[0].strftime("%Y-%m-%d")
+        groups.setdefault(grp, []).append(m)
     if not groups:
         sys.exit("No index data: keeping the old indices.js")
     dates = pd.Series([r["dt"] for g in groups.values() for r in g]).value_counts()
@@ -185,7 +278,7 @@ def main():
                "g": [{"n": k, "x": v} for k, v in groups.items()]}
     OUT.write_text("const IDX=" + json.dumps(payload, separators=(",", ":"), allow_nan=False) + ";\n", encoding="utf-8")
     n = sum(len(v) for v in groups.values())
-    log(f"Wrote indices.js: {n} of {len(INDICES)} indices, as of {payload['asOf']}; dates {dates.to_dict()}")
+    log(f"Wrote indices.js: {n} of {len(INDICES) + len(NSE_EXTRA)} indices, as of {payload['asOf']}; dates {dates.to_dict()}")
 
 
 if __name__ == "__main__":
