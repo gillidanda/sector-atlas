@@ -42,6 +42,14 @@ jobs:
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       # Quarterly results for the hover card. If Yahoo refuses, prices still get saved.
+      # Index performance table (Indices page) from Dhan. If it fails, prices still get saved.
+      - run: python scripts/update_indices.py
+        continue-on-error: true
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - run: python scripts/update_fund.py
         continue-on-error: true
       # Momentum-burst / breakout scan for the Momentum setups page. If it fails, prices still get saved.
@@ -66,6 +74,7 @@ jobs:
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
           git add tl.js 2>/dev/null || true
+          git add indices.js 2>/dev/null || true
           git add nse-data 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"
