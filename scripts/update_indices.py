@@ -130,11 +130,16 @@ def todays_quotes(h, ids):
         return {}
 
 
+NSE_DEADLINE = [0.0]
+
+
 def nse_day(sess, d):
-    """One NSE daily index file -> {lower-case name: [o, h, l, c]}, {} if none (holiday), None on error."""
+    """One NSE daily index file -> {lower-case name: [o, h, l, c]}, {} if none (holiday), None on error/out of time."""
     import io
+    if time.time() > NSE_DEADLINE[0]:
+        return None
     try:
-        r = sess.get(NSE_URL.format(d.strftime("%d%m%Y")), timeout=20)
+        r = sess.get(NSE_URL.format(d.strftime("%d%m%Y")), timeout=(5, 10))
     except Exception:
         return None
     if r.status_code == 404 or (r.ok and not r.text.startswith("Index Name")):
@@ -162,7 +167,8 @@ def nse_extra(as_of):
     seen, hist = set(cache.get("seen", [])), cache.get("d", {})
     end = as_of or pd.Timestamp(date.today())
     days = [d for d in pd.bdate_range(end - pd.Timedelta(days=400), end) if d.strftime("%Y-%m-%d") not in seen]
-    days = days[-320:]
+    days = days[-320:][::-1]          # newest first: older history fills in over later runs
+    NSE_DEADLINE[0] = time.time() + 240  # at most 4 minutes per run
     want = {n.lower() for _, _, n in NSE_EXTRA}
     sess = requests.Session(); sess.headers.update(NSE_UA)
     got = errors = 0
