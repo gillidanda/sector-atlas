@@ -127,6 +127,7 @@ def main():
                 r = s.get(BASE + fn, timeout=(5, 20))
                 if r.ok and "Symbol" in r.text[:500]:
                     syms = [str(x).strip() for x in pd.read_csv(io.StringIO(r.text))["Symbol"].dropna()]
+                    syms = [x for x in syms if not x.upper().startswith("DUMMY")]   # NSE placeholder rows
                     if syms:
                         m[name] = syms; ok += 1
                         continue
