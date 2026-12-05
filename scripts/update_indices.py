@@ -172,7 +172,7 @@ def nse_extra(as_of):
     want = {n.lower() for _, _, n in NSE_EXTRA}
     sess = requests.Session(); sess.headers.update(NSE_UA)
     got = errors = 0
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(2) as ex:
         for d, day in zip(days, ex.map(lambda d: nse_day(sess, d), days)):
             if day is None:
                 errors += 1
@@ -205,7 +205,10 @@ def metrics(x):
     last_d, last = c.index[-1], float(c.iloc[-1])
     def ret(cut):
         base = c[c.index <= cut]
-        return round((last / float(base.iloc[-1]) - 1) * 100, 2) if len(base) else None
+        # the base close must be near the cut-off: a gap in the history must not give a wrong return
+        if not len(base) or (cut - base.index[-1]).days > 7:
+            return None
+        return round((last / float(base.iloc[-1]) - 1) * 100, 2)
     monday = last_d - pd.Timedelta(days=last_d.weekday())
     out = {"tw": ret(monday - pd.Timedelta(days=1)), "tm": ret(last_d.replace(day=1) - pd.Timedelta(days=1)),
            "ytd": ret(pd.Timestamp(last_d.year - 1, 12, 31))}
