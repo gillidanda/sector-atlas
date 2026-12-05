@@ -207,17 +207,19 @@ details.rules{margin:6px 0 0}details.rules summary{cursor:pointer;font-weight:50
 #qcard th:first-child,#qcard td:first-child{text-align:left}
 #qcard .u{color:var(--up)}#qcard .d{color:var(--down)}#qcard .n{color:var(--muted)}
 #qcard .qf{color:var(--muted);font-size:10.5px;margin-top:6px}
+body.railoff .wrap{grid-template-columns:minmax(0,1fr)}body.railoff .rail{display:none}body.railoff main{max-width:1400px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <aside class="rail" aria-label="Sectors">
+  <aside class="rail" id="rail" aria-label="Sectors">
     <div class="brand">Sector Atlas</div>
     <div class="brand-sub" id="brandSub"></div>
     <nav class="nav" id="nav"></nav>
   </aside>
   <main>
     <div class="top">
+      <button type="button" class="cap" id="railBtn" aria-controls="rail" aria-expanded="true" title="Hide or show the side menu">☰ Hide menu</button>
       <input class="search" id="q" type="search" placeholder="Search a ticker or a sub-sector, for example HDFCBANK or Cement" aria-label="Search">
       <div class="caps" id="caps" role="group" aria-label="Market cap filter"></div>
       <div class="pt" id="hz" role="group" aria-label="Time frame"><button type="button" data-hz="short">Short</button><button type="button" data-hz="medium">Medium</button><button type="button" data-hz="long">Long</button></div>
@@ -870,6 +872,9 @@ $('#hz').addEventListener('click',e=>{const b=e.target.closest('[data-hz]');if(!
 document.querySelectorAll('#hz [data-hz]').forEach(b=>{b.title=HZ[b.dataset.hz].tip});
 const darkMQ=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
 const effTheme=()=>document.documentElement.dataset.theme||(darkMQ&&darkMQ.matches?'dark':'light');
+function railSet(off){document.body.classList.toggle('railoff',off);const b=$('#railBtn');b.setAttribute('aria-expanded',String(!off));b.textContent=off?'☰ Menu':'☰ Hide menu';store.set('railoff',off);if(typeof fixIxm==='function')fixIxm()}
+$('#railBtn').addEventListener('click',()=>railSet(!document.body.classList.contains('railoff')));
+railSet(!!store.get('railoff',false));
 function themeLabel(){$('#themeBtn').textContent=effTheme()==='dark'?'☀ Light':'☾ Dark'}
 $('#themeBtn').addEventListener('click',()=>{const t=effTheme()==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('sa.theme',t)}catch(e){}themeLabel()});
 if(darkMQ&&darkMQ.addEventListener)darkMQ.addEventListener('change',themeLabel);
