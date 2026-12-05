@@ -35,7 +35,7 @@ INDICES = [
     ("Broad market", "Nifty Midcap 100", 37), ("Broad market", "Nifty Midcap 150", 1),
     ("Broad market", "Nifty MidSmallcap 400", 7), ("Broad market", "Nifty Smallcap 50", 22),
     ("Broad market", "Nifty Smallcap 100", 5), ("Broad market", "Nifty Smallcap 250", 3),
-    ("Broad market", "Nifty Smallcap 500", 865), ("Broad market", "Nifty Microcap 250", 444),
+    ("Broad market", "Nifty Microcap 250", 444),
     ("Broad market", "India VIX", 21),
     ("Sectoral", "Nifty Bank", 25), ("Sectoral", "Nifty Private Bank", 15), ("Sectoral", "Nifty PSU Bank", 33),
     ("Sectoral", "Nifty Financial Services", 27), ("Sectoral", "Nifty Fin Services 25/50", 469),
