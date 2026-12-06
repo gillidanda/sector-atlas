@@ -41,6 +41,9 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      # 12-month weekly history for the Rotation map. If it fails, prices still get saved.
+      - run: python scripts/update_rotation.py
+        continue-on-error: true
       # Member stocks of each index (NSE files, refreshed weekly). If it fails, the old lists are kept.
       - run: python scripts/update_members.py
         continue-on-error: true
@@ -69,6 +72,7 @@ jobs:
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
           git add indices.js data/nse_index_hist.json data/index_members.json 2>/dev/null || true
+          git add rotation.js 2>/dev/null || true
           git add nse-data 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"

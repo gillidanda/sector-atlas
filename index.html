@@ -512,10 +512,125 @@ function compareHTML(){
     PK.map(p=>row(PLAB[p],c=>pc(c.a[p]))).join('')+row('Overall',c=>pc(c.a.o))+row('Stocks up over '+PSH[mk],upPct)+row('Top rated stocks'+tip('rating'),top)+
     '</tbody></table></div></section>';
 }
+/* ---------- Rotation map: last 12 months (rotation.js, built daily by scripts/update_rotation.py) ---------- */
+let ROTD=typeof ROT!=='undefined'?ROT:null,rotLoading=false,rotTimer=null;
+function loadRot(){
+  if(ROTD||rotLoading)return;rotLoading=true;
+  const sc=document.createElement('script');sc.src='rotation.js?d='+new Date().toISOString().slice(0,10);
+  sc.onload=()=>{ROTD=typeof ROT!=='undefined'?ROT:null;rotLoading=false;if(state.page==='rotation')render()};
+  sc.onerror=()=>{rotLoading=false;ROTD={err:1};if(state.page==='rotation')render()};
+  document.head.appendChild(sc);
+}
+const RHC={};
+function rotHist(isSub){ // [{name,sec,sub,pts:[{S,mom}|null per week]}] for the current time frame and universe
+  const sm=state.rsmooth!==false,h=H(),u=(ROTD.u[UNI==='liq'?'liq':'all']||ROTD.u.all),src=isSub?u.sub:u.sec,key=(isSub?'sub':'sec')+h.main+h.fast+h.slow+UNI+sm;
+  if(RHC[key])return RHC[key];
+  const ki=k=>ROTD.keys.indexOf(k),names=Object.keys(src),nW=ROTD.dates.length;
+  const rows=names.map(n=>{const p=n.split('|');return {n,sec:p[0],sub:p[1]||null,pts:new Array(nW).fill(null)}});
+  for(let w=0;w<nW;w++){
+    const rk={};
+    [h.main,h.fast,h.slow].forEach(k=>{if(rk[k])return;rk[k]=pctRank(names.map(n=>{const v=src[n][w];return v?v[ki(k)]:null}))});
+    rows.forEach((r,i)=>{const S=rk[h.main][i],f=rk[h.fast][i],s=rk[h.slow][i];if(S!=null&&f!=null&&s!=null)r.pts[w]={S,mom:f-s}});
+  }
+  if(sm)rows.forEach(r=>{ // 3-week average, as rotation charts usually do, so paths are readable
+    r.pts=r.pts.map((p,w)=>{if(!p)return null;const a=[r.pts[w-2],r.pts[w-1],p].filter(Boolean);
+      return {S:a.reduce((x,q)=>x+q.S,0)/a.length,mom:a.reduce((x,q)=>x+q.mom,0)/a.length}});
+  });
+  return RHC[key]=rows;
+}
+function rotHue(i){return 'hsl('+Math.round(i*137.508%360)+' 62% 46%)'}
+function rotSVG(isSub){
+  const rows=rotHist(isSub),nW=ROTD.dates.length,wk=Math.min(state.rwk==null?nW-1:state.rwk,nW-1),tr=state.rtrail||4,foc=state.rfocus;
+  const W=760,Ht=480,L=44,Rr=16,T=16,B=40;
+  let mx=20;rows.forEach(r=>r.pts.forEach(p=>{if(p&&Math.abs(p.mom)>mx)mx=Math.abs(p.mom)}));const ym=Math.ceil(mx/10)*10;
+  const X=v=>L+v/100*(W-L-Rr),Y=v=>T+(ym-v)/(2*ym)*(Ht-T-B),f=n=>n.toFixed(1);
+  const x50=X(50),y0=Y(0),x1=X(100),yb=Y(-ym);
+  const QC={Leading:'var(--up)',Gaining:'var(--large)',Fading:'var(--small)',Lagging:'var(--down)'};
+  let s='<svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="Rotation map, week of '+esc(fmtDate(ROTD.dates[wk]))+'">'+
+    '<rect x="'+f(x50)+'" y="'+T+'" width="'+f(x1-x50)+'" height="'+f(y0-T)+'" fill="var(--mid-bg)"/>'+
+    '<rect x="'+L+'" y="'+T+'" width="'+f(x50-L)+'" height="'+f(y0-T)+'" fill="var(--large-bg)"/>'+
+    '<rect x="'+f(x50)+'" y="'+f(y0)+'" width="'+f(x1-x50)+'" height="'+f(yb-y0)+'" fill="var(--small-bg)"/>'+
+    '<rect x="'+L+'" y="'+T+'" width="'+f(x1-L)+'" height="'+f(yb-T)+'" fill="none" stroke="var(--line)"/>'+
+    '<line x1="'+f(x50)+'" x2="'+f(x50)+'" y1="'+T+'" y2="'+f(yb)+'" stroke="var(--muted)" stroke-opacity=".5"/>'+
+    '<line x1="'+L+'" x2="'+f(x1)+'" y1="'+f(y0)+'" y2="'+f(y0)+'" stroke="var(--muted)" stroke-opacity=".5"/>'+
+    '<text class="ql" x="'+f(x1-8)+'" y="'+(T+18)+'" text-anchor="end">Leading</text><text class="ql" x="'+(L+8)+'" y="'+(T+18)+'">Gaining</text>'+
+    '<text class="ql" x="'+f(x1-8)+'" y="'+f(yb-8)+'" text-anchor="end">Fading</text><text class="ql" x="'+(L+8)+'" y="'+f(yb-8)+'">Lagging</text>'+
+    '<text class="ql" x="'+f((L+x1)/2)+'" y="'+f(yb-8)+'" text-anchor="middle" style="opacity:.55">'+esc(fmtDate(ROTD.dates[wk]))+'</text>';
+  [0,25,50,75,100].forEach(v=>{s+='<text class="ax" x="'+f(X(v))+'" y="'+f(yb+14)+'" text-anchor="middle">'+v+'</text>'});
+  [-ym,0,ym].forEach(v=>{s+='<text class="ax" x="'+(L-6)+'" y="'+f(Y(v)+4)+'" text-anchor="end">'+(v>0?'+':'')+v+'</text>'});
+  s+='<text class="ax" x="'+f((L+x1)/2)+'" y="'+(Ht-4)+'" text-anchor="middle">Weaker  ←  strength  →  stronger</text>'+
+    '<text class="ax" transform="translate(11 '+f((T+yb)/2)+') rotate(-90)" text-anchor="middle">Slowing  ←  momentum  →  speeding up</text>';
+  const now=rows.map((r,i)=>({r,i,p:r.pts[wk]})).filter(o=>o.p);
+  const ranked=now.slice().sort((a,b)=>b.p.S-a.p.S),lab=new Set(foc?now.filter(o=>o.r.n===foc).map(o=>o.r.n):ranked.slice(0,isSub?12:ranked.length).map(o=>o.r.n));
+  const order=now.slice().sort((a,b)=>(a.r.n===foc)-(b.r.n===foc));
+  order.forEach(({r,i,p})=>{
+    const isF=foc===r.n,dim=foc&&!isF,from=isF?0:Math.max(0,wk-tr),col=rotHue(i);
+    const pts=[];for(let w=from;w<=wk;w++){const q=r.pts[w];if(q)pts.push([X(q.S),Y(q.mom),w])}
+    if(pts.length>1&&!(isSub&&!lab.has(r.n)&&!isF)){
+      s+='<polyline points="'+pts.map(q=>f(q[0])+','+f(q[1])).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+(isF?2.5:1.3)+'" stroke-opacity="'+(dim?.08:isF?.95:.35)+'" stroke-linejoin="round" stroke-linecap="round"/>';
+      pts.slice(0,-1).forEach((q,j)=>{s+='<circle cx="'+f(q[0])+'" cy="'+f(q[1])+'" r="'+(isF?2.6:1.8)+'" fill="'+col+'" fill-opacity="'+(dim?.08:isF?.8:.3)+'"><title>'+esc(r.sub||r.sec)+' · '+esc(fmtDate(ROTD.dates[q[2]]))+'</title></circle>'});
+    }
+    const q=quad(p.S,p.mom),nm=r.sub||r.sec;
+    s+='<g class="rp" data-rfocus="'+esc(r.n)+'"><title>'+esc(nm)+(r.sub?' · '+esc(r.sec):'')+' | week of '+esc(fmtDate(ROTD.dates[wk]))+' | strength '+Math.round(p.S)+', momentum '+(p.mom>0?'+':'')+Math.round(p.mom)+', '+q+'. Click to follow its whole year.</title>'+
+      '<circle cx="'+f(X(p.S))+'" cy="'+f(Y(p.mom))+'" r="'+(isF?7:lab.has(r.n)?5.5:4)+'" fill="'+QC[q]+'" fill-opacity="'+(dim?.25:1)+'" stroke="'+col+'" stroke-width="2"/><circle cx="'+f(X(p.S))+'" cy="'+f(Y(p.mom))+'" r="11" fill="transparent"/></g>';
+  });
+  const placed=[],fits=b=>b.x>=L&&b.x+b.w<=W&&b.y>=0&&b.y+b.h<=Ht-B+10&&!placed.some(o=>b.x<o.x+o.w&&b.x+b.w>o.x&&b.y<o.y+o.h&&b.y+b.h>o.y);
+  ranked.filter(o=>lab.has(o.r.n)).forEach(({r,i,p})=>{
+    const nm=r.sub||r.sec,t=nm.length>24?nm.slice(0,23)+'…':nm,w=t.length*6.2,h=13,x=X(p.S),y=Y(p.mom);
+    const c=[[x+9,y-7],[x-9-w,y-7],[x-w/2,y-21],[x-w/2,y+8]].map(q=>({x:q[0],y:q[1],w,h})).find(fits);
+    if(c){placed.push(c);s+='<text class="lb" x="'+f(c.x)+'" y="'+f(c.y+10)+'" style="fill:'+rotHue(i)+';font-weight:600">'+esc(t)+'</text>'}
+  });
+  return s+'</svg>';
+}
+function rotHistHTML(head,isSub){
+  if(!ROTD){loadRot();return head+'<p class="empty">Loading the last 12 months…</p>'}
+  if(ROTD.err||!ROTD.dates)return head+'<p class="empty">The 12-month history has not been generated yet. It is built with the evening update.</p>';
+  const nW=ROTD.dates.length,wk=Math.min(state.rwk==null?nW-1:state.rwk,nW-1),tr=state.rtrail||4;
+  const foc=state.rfocus,frow=foc?rotHist(isSub).find(r=>r.n===foc):null;
+  let path='';
+  if(frow){
+    const qs=frow.pts.map((p,w)=>p?{w,q:quad(p.S,p.mom)}:null).filter(Boolean),seg=[];
+    qs.forEach(o=>{if(!seg.length||seg[seg.length-1].q!==o.q)seg.push({q:o.q,a:o.w,b:o.w});else seg[seg.length-1].b=o.w});
+    path='<p style="margin:8px 0 0"><b>'+esc(frow.sub||frow.sec)+'</b> over 12 months: '+seg.map(g=>qbadge(g.q)+' <span class="sectag">'+esc(fmtDate(ROTD.dates[g.a]))+(g.b>g.a?' – '+esc(fmtDate(ROTD.dates[g.b])):'')+'</span>').join(' → ')+' <button type="button" class="cap" data-rfocus="">Show all</button></p>';
+  }
+  const trs=[2,4,8,13,26,52].map(n=>'<option value="'+n+'"'+(n===tr?' selected':'')+'>'+n+' weeks</option>').join('');
+  const ctrl='<div class="tools" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">'+
+    '<button type="button" class="cap" data-rplay="1" style="min-width:84px">'+(rotTimer?'⏸ Pause':'▶ Play')+'</button>'+
+    '<input type="range" id="rwk" min="0" max="'+(nW-1)+'" value="'+wk+'" aria-label="Week" style="flex:1;min-width:180px">'+
+    '<b id="rwkl" style="min-width:110px">'+esc(fmtDate(ROTD.dates[wk]))+'</b>'+
+    '<label class="sectag">Trail <select id="rtrail">'+trs+'</select></label>'+
+    '<label class="sectag" title="Average each point over 3 weeks so the paths are easier to follow. Off shows the raw weekly positions."><input type="checkbox" id="rsmooth"'+(state.rsmooth!==false?' checked':'')+'> Smooth</label></div>';
+  setTimeout(rotWire,0);
+  return head+'<section class="perf rot"><div id="rotsvg">'+rotSVG(isSub)+'</div>'+ctrl+path+
+    '<p class="perf-asof" style="margin:8px 0 0">Each dot is where a '+(isSub?'sub-sector':'sector')+' stood in the week shown, using the same strength and momentum as the Now view ('+esc(H().label)+' time frame)'+(state.rsmooth!==false?', averaged over 3 weeks so paths are smoother (untick Smooth for raw weekly positions)':'')+'. The line behind it is its path over the previous weeks. Press Play to watch the year, drag the slider to any week, and click a dot to follow that group’s whole year. Groups often move clockwise: Gaining, Leading, Fading, Lagging.'+(isSub?' Only the 12 strongest sub-sectors in the week shown get a trail and a label.':'')+(state.caps.size<3?' Market-cap filters do not apply here: every group uses all its stocks.':'')+' Weekly data '+esc(fmtDate(ROTD.dates[0]))+' to '+esc(fmtDate(ROTD.asOf))+'.</p></section>';
+}
+function rotDraw(){
+  const isSub=state.rot==='sub',el=$('#rotsvg');if(!el||!ROTD||!ROTD.dates)return;
+  el.innerHTML=rotSVG(isSub);const l=$('#rwkl'),sl=$('#rwk');const wk=Math.min(state.rwk==null?ROTD.dates.length-1:state.rwk,ROTD.dates.length-1);
+  if(l)l.textContent=fmtDate(ROTD.dates[wk]);if(sl)sl.value=wk;
+}
+function rotStop(){if(rotTimer){clearInterval(rotTimer);rotTimer=null}const b=document.querySelector('[data-rplay]');if(b)b.textContent='▶ Play'}
+function rotWire(){
+  const sl=$('#rwk'),tr=$('#rtrail');
+  if(sl&&!sl.dataset.w){sl.dataset.w=1;sl.addEventListener('input',()=>{rotStop();state.rwk=+sl.value;rotDraw()})}
+  if(tr&&!tr.dataset.w){tr.dataset.w=1;tr.addEventListener('change',()=>{state.rtrail=+tr.value;rotDraw()})}
+  const sm=$('#rsmooth');if(sm&&!sm.dataset.w){sm.dataset.w=1;sm.addEventListener('change',()=>{state.rsmooth=sm.checked;render()})}
+}
+function rotPlay(){
+  if(rotTimer){rotStop();return}
+  const nW=ROTD.dates.length;if(state.rwk==null||state.rwk>=nW-1)state.rwk=0;
+  const b=document.querySelector('[data-rplay]');if(b)b.textContent='⏸ Pause';
+  rotTimer=setInterval(()=>{if(state.page!=='rotation'||!$('#rotsvg')){rotStop();return}
+    if(state.rwk>=nW-1){rotStop();return}state.rwk++;rotDraw()},650);
+  rotDraw();
+}
+
 function rotationHTML(){
   const isSub=state.rot==='sub';
   const head='<h1>Rotation map</h1><p class="lead">Where each '+(isSub?'sub-sector':'sector')+' sits on strength and momentum, '+H().label.toLowerCase()+'-term view ('+H().about+').</p>'+
-    '<div class="tools"><div class="pt" role="group" aria-label="Show"><button type="button" data-rot="sec" aria-pressed="'+!isSub+'">Sectors</button><button type="button" data-rot="sub" aria-pressed="'+isSub+'">Sub-sectors</button></div></div>';
+    '<div class="tools"><div class="pt" role="group" aria-label="Show"><button type="button" data-rot="sec" aria-pressed="'+!isSub+'">Sectors</button><button type="button" data-rot="sub" aria-pressed="'+isSub+'">Sub-sectors</button></div>'+
+    '<div class="pt" role="group" aria-label="View"><button type="button" data-rotm="now" aria-pressed="'+(state.rotm!=='hist')+'">Now</button><button type="button" data-rotm="hist" aria-pressed="'+(state.rotm==='hist')+'">Last 12 months</button></div></div>';
+  if(state.rotm==='hist')return rotHistHTML(head,isSub);
   if(!PD)return head+'<p class="empty">Price data has not been generated yet. Run the update workflow once to create perf.js.</p>';
   const rows=(isSub?CUR.sub:CUR.sec).filter(r=>r.S!=null&&r.mom!=null);
   if(!rows.length)return head+'<p class="empty">No groups have enough price data for this filter.</p>';
@@ -835,7 +950,10 @@ $('#view').addEventListener('click',e=>{
   const nd=e.target.closest('[data-ndm]');if(nd){state.ndm=nd.dataset.ndm;render();return}
   const im=e.target.closest('[data-imem]');if(im){state.imem=state.imem===im.dataset.imem?null:im.dataset.imem;SC().limit=100;render();return}
   const ix=e.target.closest('[data-isort]');if(ix){const k=ix.dataset.isort;if(state.isort===k||(!state.isort&&k==='m'))state.idir=-(state.idir||-1);else{state.isort=k;state.idir=k==='n'?1:-1}render();return}
-  const ro=e.target.closest('[data-rot]');if(ro){state.rot=ro.dataset.rot;render();return}
+  const ro=e.target.closest('[data-rot]');if(ro){rotStop();state.rot=ro.dataset.rot;state.rfocus=null;render();return}
+  const rm=e.target.closest('[data-rotm]');if(rm){rotStop();state.rotm=rm.dataset.rotm;render();return}
+  const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
+  const rf=e.target.closest('[data-rfocus]');if(rf){const v=rf.dataset.rfocus||null;state.rfocus=state.rfocus===v?null:v;render();return}
   if(e.target.closest('[data-compare]')){go('compare');return}
   if(e.target.closest('[data-cmpclear]')){state.cmp.clear();render();return}
   if(e.target.closest('[data-wlclear]')){if(confirm('Remove all '+state.flags.size+' stocks from your watchlist?')){state.flags.clear();store.set('flags',[]);render()}return}

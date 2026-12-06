@@ -118,7 +118,7 @@ NSE_SERIES = {"EQ", "BE", "BZ", "SM", "ST", "E1", "IV", "RR", "GB", "GS"}
 
 
 HIST_URL = "https://api.dhan.co/v2/charts/historical"
-HIST_DAYS = 430  # a little over 14 months
+HIST_DAYS = 600  # about 20 months: 12 months of weekly rotation history + 6-month returns
 OHLC = {}        # {ticker: DataFrame o,h,l,c,v} from Dhan, cached for update_tl.py
 OHLC_FILE = Path(__import__("os").environ.get("RUNNER_TEMP", "/tmp")) / "dhan_ohlc.pkl"
 
