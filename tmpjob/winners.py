@@ -7,7 +7,7 @@ day = pd.Timestamp("2026-07-14")
 for k in range(8):
     d = day - pd.Timedelta(days=k)
     body = {"securityId": "13", "exchangeSegment": "IDX_I", "instrument": "INDEX", "interval": "5", "oi": False,
-            "fromDate": d.strftime("%Y-%m-%d") + " 09:15:00", "toDate": d.strftime("%Y-%m-%d") + " 15:30:00"}
+            "fromDate": d.strftime("%Y-%m-%d") + " 09:00:00", "toDate": d.strftime("%Y-%m-%d") + " 15:30:00"}
     r = requests.post("https://api.dhan.co/v2/charts/intraday", json=body, headers=H, timeout=60)
     j = r.json() if r.ok else {}
     if j.get("timestamp"):
