@@ -2,18 +2,24 @@ name: tmp winners (one-off)
 on:
   push:
     branches: [dhan-history-tmp]
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install pandas requests pyotp
-      - run: python tmpjob/winners.py
+      - run: pip install pandas requests pyotp numpy
+      - run: mkdir -p delivery && python tmpjob/update_orbit.py --raw delivery/orbit_raw.csv
         env:
           DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
-          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f delivery/orbit_raw.csv orbit.js
+          git commit -m "Temporary: orbit data [skip ci]" && git push || true
