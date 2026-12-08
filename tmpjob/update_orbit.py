@@ -156,6 +156,7 @@ def analyse(px, bench_name):
     res = {}
     for s in secs:
         c = px[s].dropna()
+        c = c[c > 0]
         b = bench.reindex(c.index).ffill()
         x, y = rrg(c, b)
         ok = x.notna() & y.notna()
@@ -169,7 +170,8 @@ def analyse(px, bench_name):
         wx, wy = weekly(x), weekly(y)
         n, lengths, cw = orbit_stats(wx.values, wy.values, sx, sy)
         # random baseline: same daily moves, order shuffled
-        lr = np.log(c).diff().dropna().values
+        lr = np.diff(np.log(c.values))
+        lr = np.where(np.isfinite(lr), lr, 0.0)
         rb_cw, rb_reg, rb_orb = [], [], []
         for _ in range(SHUFFLES):
             sh = pd.Series(np.exp(np.concatenate([[np.log(c.iloc[0])], np.log(c.iloc[0]) + np.cumsum(rng.permutation(lr))])),
