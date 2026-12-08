@@ -64,6 +64,14 @@ jobs:
       # Next-day watchlist: Stockbee + Qullamaggie rules on every stock. If it fails, prices still get saved.
       - run: python scripts/update_watch.py
         continue-on-error: true
+      - name: Build sector orbit (RRG of the NSE indices)
+        continue-on-error: true
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+        run: python scripts/update_orbit.py
+
       - name: Commit if changed
         run: |
           git config user.name "price-bot"
@@ -72,7 +80,7 @@ jobs:
           git add setups.js 2>/dev/null || true
           git add watch.js 2>/dev/null || true
           git add indices.js data/nse_index_hist.json data/index_members.json 2>/dev/null || true
-          git add rotation.js 2>/dev/null || true
+          git add rotation.js orbit.js 2>/dev/null || true
           git add nse-data 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"

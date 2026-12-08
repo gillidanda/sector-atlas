@@ -245,7 +245,7 @@ const HZ={
   medium:{label:'Medium',main:'m',fast:'m',slow:'q',about:'the last month',tip:'Ranks by 1-month returns. Confirms moves that have lasted.'},
   long:{label:'Long',main:'h',fast:'q',slow:'h',about:'the last 6 months',tip:'Ranks by 6-month returns. The big-picture leaders.'}
 };
-const PAGES=['indices','screener','tradelyf','nextday','setups','rotation','watchlist','guide','compare'];
+const PAGES=['indices','screener','tradelyf','nextday','setups','rotation','orbit','watchlist','guide','compare'];
 const savedHz=store.get('hz','medium');
 const state={sector:null,caps:new Set(['L','M','S']),q:'',open:new Set(),period:(HZ[savedHz]||HZ.medium).main,sort:'o',subsort:'size',gn:10,
   page:'sectors',hz:HZ[savedHz]?savedHz:'medium',flags:new Set(store.get('flags',[])),
@@ -625,6 +625,129 @@ function rotPlay(){
   rotDraw();
 }
 
+/* ---------- Sector orbit (orbit.js, built daily by scripts/update_orbit.py) ---------- */
+let ORBD=typeof ORB!=='undefined'?ORB:null,orbLoading=false,orbTimer=null;
+function loadOrb(){
+  if(ORBD||orbLoading)return;orbLoading=true;
+  const sc=document.createElement('script');sc.src='orbit.js?d='+new Date().toISOString().slice(0,10);
+  sc.onload=()=>{ORBD=typeof ORB!=='undefined'?ORB:null;orbLoading=false;if(state.page==='orbit')render()};
+  sc.onerror=()=>{orbLoading=false;ORBD={err:1};if(state.page==='orbit')render()};
+  document.head.appendChild(sc);
+}
+const OQ=(x,y)=>x>=0?(y>=0?'Leading':'Fading'):(y>=0?'Gaining':'Lagging');
+function orbSet(){const b=ORBD.b[state.obench||'n500'],r=state.orange==='w'?b.w:b.d;return {b,r}}
+function orbNames(){const {r}=orbSet(),g=state.ogrp||'Sectoral';return Object.keys(r.p).filter(n=>g==='All'||ORBD.groups[n]===g)}
+function orbHue(n){const all=Object.keys(ORBD.groups);return 'hsl('+Math.round(all.indexOf(n)*137.508%360)+' 62% 46%)'}
+function orbSVG(){
+  const {r}=orbSet(),names=orbNames(),nD=r.dates.length,i=Math.min(state.oi==null?nD-1:state.oi,nD-1);
+  const tr=state.otr||(state.orange==='w'?13:20),foc=state.ofocus&&names.includes(state.ofocus)?state.ofocus:null;
+  // fixed scale for the whole range so the animation does not jump: 98th percentile of all points
+  const ax=[],ay=[];names.forEach(n=>r.p[n].forEach(p=>{if(p){ax.push(Math.abs(p[0]));ay.push(Math.abs(p[1]))}}));
+  const q=(a,f)=>{a.sort((u,v)=>u-v);return a.length?a[Math.floor(a.length*f)]:1};
+  const mx=Math.max(1,Math.ceil(q(ax,.98)*1.1)),my=Math.max(.5,Math.ceil(q(ay,.98)*1.1*2)/2);
+  const W=760,Ht=520,L=48,R=16,T=16,B=44,cx=(L+W-R)/2,cy=(T+Ht-B)/2;
+  const X=v=>cx+Math.max(-1,Math.min(1,v/mx))*(W-R-L)/2,Y=v=>cy-Math.max(-1,Math.min(1,v/my))*(Ht-B-T)/2,f=n=>n.toFixed(1);
+  const QC={Leading:'var(--up)',Gaining:'var(--large)',Fading:'var(--small)',Lagging:'var(--down)'};
+  let s='<svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="Sector orbit on '+esc(fmtDate(r.dates[i]))+'">'+
+    '<rect x="'+f(cx)+'" y="'+T+'" width="'+f(W-R-cx)+'" height="'+f(cy-T)+'" fill="var(--mid-bg)"/>'+
+    '<rect x="'+L+'" y="'+T+'" width="'+f(cx-L)+'" height="'+f(cy-T)+'" fill="var(--large-bg)"/>'+
+    '<rect x="'+f(cx)+'" y="'+f(cy)+'" width="'+f(W-R-cx)+'" height="'+f(Ht-B-cy)+'" fill="var(--small-bg)"/>'+
+    '<rect x="'+L+'" y="'+T+'" width="'+(W-R-L)+'" height="'+(Ht-B-T)+'" fill="none" stroke="var(--line)"/>';
+  [.33,.66].forEach(k=>{s+='<ellipse cx="'+f(cx)+'" cy="'+f(cy)+'" rx="'+f(k*(W-R-L)/2)+'" ry="'+f(k*(Ht-B-T)/2)+'" fill="none" stroke="var(--muted)" stroke-opacity=".18" stroke-dasharray="3 4"/>'});
+  s+='<line x1="'+f(cx)+'" x2="'+f(cx)+'" y1="'+T+'" y2="'+(Ht-B)+'" stroke="var(--muted)" stroke-opacity=".55"/><line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(cy)+'" y2="'+f(cy)+'" stroke="var(--muted)" stroke-opacity=".55"/>'+
+    '<circle cx="'+f(cx)+'" cy="'+f(cy)+'" r="3" fill="var(--muted)"/>'+
+    '<text class="ql" x="'+(W-R-8)+'" y="'+(T+18)+'" text-anchor="end">Leading</text><text class="ql" x="'+(L+8)+'" y="'+(T+18)+'">Gaining</text>'+
+    '<text class="ql" x="'+(W-R-8)+'" y="'+(Ht-B-8)+'" text-anchor="end">Fading</text><text class="ql" x="'+(L+8)+'" y="'+(Ht-B-8)+'">Lagging</text>'+
+    '<text class="ql" x="'+f(cx)+'" y="'+(Ht-B-8)+'" text-anchor="middle" style="opacity:.55">'+esc(fmtDate(r.dates[i]))+'</text>';
+  [-mx,-mx/2,0,mx/2,mx].forEach(v=>{s+='<text class="ax" x="'+f(X(v))+'" y="'+(Ht-B+14)+'" text-anchor="middle">'+(100+v).toFixed(mx<4?1:0)+'</text>'});
+  [-my,0,my].forEach(v=>{s+='<text class="ax" x="'+(L-6)+'" y="'+f(Y(v)+4)+'" text-anchor="end">'+(100+v).toFixed(1)+'</text>'});
+  s+='<text class="ax" x="'+f(cx)+'" y="'+(Ht-4)+'" text-anchor="middle">RS-Ratio: weaker  ←  100 = in line with the benchmark  →  stronger</text>'+
+    '<text class="ax" transform="translate(12 '+f(cy)+') rotate(-90)" text-anchor="middle">RS-Momentum: slowing  ←  →  speeding up</text>';
+  const order=names.slice().sort((a,b)=>(a===foc)-(b===foc)),heads=[];
+  order.forEach(n=>{
+    const P=r.p[n],p=P[i];if(!p)return;
+    const isF=n===foc,dim=foc&&!isF,from=isF?0:Math.max(0,i-tr),col=orbHue(n),pts=[];
+    for(let k=from;k<=i;k++)if(P[k])pts.push([X(P[k][0]),Y(P[k][1])]);
+    if(pts.length>1)s+='<polyline points="'+pts.map(q=>f(q[0])+','+f(q[1])).join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+(isF?2.2:1.5)+'" stroke-opacity="'+(dim?.08:isF?.9:.45)+'" stroke-linejoin="round" stroke-linecap="round"/>';
+    const qd=OQ(p[0],p[1]);heads.push({n,x:X(p[0]),y:Y(p[1]),col,isF,dim});
+    s+='<g class="rp" data-ofocus="'+esc(n)+'"><title>'+esc(n)+' | '+esc(fmtDate(r.dates[i]))+' | RS-Ratio '+(100+p[0]).toFixed(2)+', RS-Momentum '+(100+p[1]).toFixed(2)+', '+qd+'. Click to follow it.</title>'+
+      '<circle cx="'+f(X(p[0]))+'" cy="'+f(Y(p[1]))+'" r="'+(isF?7:5.5)+'" fill="'+QC[qd]+'" fill-opacity="'+(dim?.25:1)+'" stroke="'+col+'" stroke-width="2.2"/><circle cx="'+f(X(p[0]))+'" cy="'+f(Y(p[1]))+'" r="11" fill="transparent"/></g>';
+  });
+  const placed=[],fits=b=>b.x>=L&&b.x+b.w<=W-R&&b.y>=T&&b.y+b.h<=Ht-B&&!placed.some(o=>b.x<o.x+o.w&&b.x+b.w>o.x&&b.y<o.y+o.h&&b.y+b.h>o.y);
+  heads.filter(h=>!h.dim).forEach(h=>{
+    const t=h.n,w=t.length*6.3,hh=13;
+    const c=[[h.x+9,h.y-7],[h.x-9-w,h.y-7],[h.x-w/2,h.y-21],[h.x-w/2,h.y+8]].map(q=>({x:q[0],y:q[1],w,h:hh})).find(fits);
+    if(c){placed.push(c);s+='<text class="lb" x="'+f(c.x)+'" y="'+f(c.y+10)+'" style="fill:'+h.col+';font-weight:600">'+esc(t)+'</text>'}
+  });
+  return s+'</svg>';
+}
+function orbScore(){
+  const {b,r}=orbSet(),names=orbNames(),i=r.dates.length-1;
+  const VC={Consistent:'var(--up)',Somewhat:'var(--mid,#b7791f)','Random-like':'var(--down)','Too little history':'var(--muted)'};
+  const rows=names.map(n=>({n,st:b.stats[n],p:r.p[n][i]})).filter(o=>o.st).sort((a,b2)=>{const o={Consistent:0,Somewhat:1,'Random-like':2,'Too little history':3};return (o[a.st.v]-o[b2.st.v])||((b2.st.cw||0)-(a.st.cw||0))});
+  return '<div class="tw"><table class="st"><thead><tr><th class="tl">Sector</th><th title="First day of data">Since</th><th title="Full clockwise loops around the centre, using weekly points">Full orbits</th><th title="Weeks each full loop took: typical (shortest to longest)">Orbit length (weeks)</th><th title="Share of weekly steps turning clockwise, real vs the same prices shuffled 40 times">Clockwise %<br><span class="sectag">real · random</span></th><th title="How similar the orbit lengths are: 100 = every loop took the same time. Real vs shuffled">Regularity<br><span class="sectag">real · random</span></th><th class="tl">Verdict</th><th class="tl">Now</th></tr></thead><tbody>'+
+    rows.map(({n,st,p})=>'<tr><td class="tl"><button type="button" class="ixm" data-ofocus="'+esc(n)+'">'+esc(n)+'</button></td><td>'+esc(st.since.slice(0,4))+'</td><td>'+st.orbits+'</td><td>'+(st.med?st.med+' <span class="sectag">('+st.min+'–'+st.max+')</span>':'–')+'</td>'+
+      '<td>'+(st.cw==null?'–':st.cw+'% · <span class="sectag">'+st.rcw+'%</span>')+'</td><td>'+(st.reg==null?'–':st.reg+' · <span class="sectag">'+(st.rreg==null?'–':st.rreg)+'</span>')+'</td>'+
+      '<td class="tl" style="color:'+VC[st.v]+';font-weight:600">'+esc(st.v)+'</td><td class="tl">'+(p?qbadge(OQ(p[0],p[1])):'–')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function orbitHTML(){
+  if(!ORBD){loadOrb();return '<h1>Sector orbit</h1><p class="empty">Loading…</p>'}
+  if(ORBD.err||!ORBD.b)return '<h1>Sector orbit</h1><p class="empty">The orbit data has not been generated yet. It is built with the evening update.</p>';
+  const {b,r}=orbSet(),nD=r.dates.length,i=Math.min(state.oi==null?nD-1:state.oi,nD-1),wkly=state.orange==='w';
+  const tb=(k,v,l,cur)=>'<button type="button" data-'+k+'="'+v+'" aria-pressed="'+(cur===v)+'">'+l+'</button>';
+  const trs=(wkly?[4,8,13,26,52]:[5,10,20,40,60]).map(n=>'<option value="'+n+'"'+(n===(state.otr||(wkly?13:20))?' selected':'')+'>'+n+(wkly?' weeks':' days')+'</option>').join('');
+  const foc=state.ofocus&&b.stats[state.ofocus]?state.ofocus:null,fs=foc?b.stats[foc]:null;
+  let h='<h1>Sector orbit</h1><p class="lead">A Relative Rotation Graph that keeps moving: every sector index circles the centre point (100, 100), which is the benchmark. Right of centre means stronger than the benchmark, above centre means that strength is speeding up. Sectors usually travel clockwise: Gaining → Leading → Fading → Lagging. The table below checks whether each sector really does that steadily, or whether its moves look random.</p>'+
+    '<div class="tools" style="gap:12px;flex-wrap:wrap">'+
+    '<div class="pt" role="group" aria-label="Benchmark">'+tb('obench','n500','Nifty 500',state.obench||'n500')+tb('obench','avg','Average of sectors',state.obench||'n500')+'</div>'+
+    '<div class="pt" role="group" aria-label="Range">'+tb('orange','d','Last 12 months · daily',state.orange||'d')+tb('orange','w','Since 2006 · weekly',state.orange||'d')+'</div>'+
+    '<div class="pt" role="group" aria-label="Indices">'+tb('ogrp','Sectoral','Sectoral',state.ogrp||'Sectoral')+tb('ogrp','Thematic','Thematic',state.ogrp||'Sectoral')+tb('ogrp','All','All',state.ogrp||'Sectoral')+'</div></div>';
+  h+='<section class="perf rot"><div id="orbsvg">'+orbSVG()+'</div>'+
+    '<div class="tools" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">'+
+    '<button type="button" class="cap" data-oplay="1" style="min-width:84px">'+(orbTimer?'⏸ Pause':'▶ Play')+'</button>'+
+    '<input type="range" id="oi" min="0" max="'+(nD-1)+'" value="'+i+'" aria-label="Date" style="flex:1;min-width:180px">'+
+    '<b id="oil" style="min-width:110px">'+esc(fmtDate(r.dates[i]))+'</b>'+
+    '<label class="sectag">Speed <select id="ospd">'+[1,2,4,8].map(v=>'<option value="'+v+'"'+(v===(state.ospd||2)?' selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+
+    '<label class="sectag">Tail <select id="otr">'+trs+'</select></label>'+
+    '<button type="button" class="cap" data-o3d="1">3D spiral</button></div>';
+  if(foc)h+='<p style="margin:10px 0 0"><b>'+esc(foc)+'</b>: '+fs.orbits+' full orbits since '+esc(fs.since.slice(0,4))+(fs.med?', typically '+fs.med+' weeks each (from '+fs.min+' to '+fs.max+')':'')+'. Last orbit lengths: '+(fs.len.length?fs.len.join(', ')+' weeks':'none yet')+'. Verdict: <b>'+esc(fs.v)+'</b>. <button type="button" class="cap" data-ofocus="">Show all</button></p>';
+  h+='<div id="orb3d"></div><p class="perf-asof" style="margin:8px 0 0">RS-Ratio and RS-Momentum are a close approximation of the standard RRG formulas, worked out from daily closes of the NSE indices (Dhan). Press Play to watch the sectors move, drag the slider to any day, and click a sector to see its whole path. Data to '+esc(fmtDate(ORBD.asOf))+'.</p></section>';
+  h+='<section class="perf"><h2>Is the rotation consistent?</h2><p class="lead">Each sector’s path is checked on weekly points since its index began. Because this math nudges even random price paths clockwise, every number is compared with the same sector’s prices shuffled into random order 40 times. <b>Consistent</b>: turns clockwise clearly more often than its random copies and its orbits take a steadier time. <b>Somewhat</b>: one of the two. <b>Random-like</b>: no better than chance.</p>'+orbScore()+'</section>';
+  setTimeout(orbWire,0);
+  return h;
+}
+function orbDraw(){const el=$('#orbsvg');if(!el||!ORBD||!ORBD.b)return;el.innerHTML=orbSVG();const {r}=orbSet(),i=Math.min(state.oi==null?r.dates.length-1:state.oi,r.dates.length-1),l=$('#oil'),sl=$('#oi');if(l)l.textContent=fmtDate(r.dates[i]);if(sl)sl.value=i}
+function orbStop(){if(orbTimer){clearInterval(orbTimer);orbTimer=null}const b=document.querySelector('[data-oplay]');if(b)b.textContent='▶ Play'}
+function orbPlay(){
+  if(orbTimer){orbStop();return}
+  const {r}=orbSet(),nD=r.dates.length;if(state.oi==null||state.oi>=nD-1)state.oi=0;
+  const b=document.querySelector('[data-oplay]');if(b)b.textContent='⏸ Pause';
+  orbTimer=setInterval(()=>{if(state.page!=='orbit'||!$('#orbsvg')){orbStop();return}if(state.oi>=nD-1){orbStop();return}
+    state.oi=Math.min(nD-1,state.oi+(state.ospd||2));orbDraw()},120);
+}
+function orbWire(){
+  const sl=$('#oi');if(sl&&!sl.dataset.w){sl.dataset.w=1;sl.addEventListener('input',()=>{orbStop();state.oi=+sl.value;orbDraw()})}
+  const sp=$('#ospd');if(sp&&!sp.dataset.w){sp.dataset.w=1;sp.addEventListener('change',()=>{state.ospd=+sp.value})}
+  const t=$('#otr');if(t&&!t.dataset.w){t.dataset.w=1;t.addEventListener('change',()=>{state.otr=+t.value;orbDraw()})}
+}
+function orb3D(){
+  const el=$('#orb3d');if(!el)return;
+  if(el.dataset.on){el.innerHTML='';delete el.dataset.on;return}
+  el.dataset.on=1;el.innerHTML='<p class="empty">Loading the 3D view…</p>';
+  const draw=()=>{
+    const {r}=orbSet(),names=state.ofocus&&r.p[state.ofocus]?[state.ofocus]:orbNames().slice(0,6),dark=effTheme()==='dark';
+    const traces=names.map(n=>{const P=r.p[n],xs=[],ys=[],zs=[],tx=[];P.forEach((p,k)=>{if(p){xs.push(100+p[0]);ys.push(100+p[1]);zs.push(r.dates[k]);tx.push(n+' · '+r.dates[k])}});
+      return {type:'scatter3d',mode:'lines',name:n,x:xs,y:ys,z:zs,text:tx,hoverinfo:'text',line:{width:4,color:orbHue(n)}}});
+    el.innerHTML='<div id="orb3dp" style="height:560px;margin-top:12px"></div><p class="perf-asof">Time runs along the depth axis. A sector that rotates steadily draws a corkscrew; a random one draws a tangle. Drag to turn the view, scroll to zoom. '+(state.ofocus?'Showing '+esc(state.ofocus)+'.':'Showing the first 6 sectors; click a sector to see it alone.')+'</p>';
+    const fg=dark?'#ddd':'#333';
+    Plotly.newPlot('orb3dp',traces,{paper_bgcolor:'rgba(0,0,0,0)',font:{color:fg},margin:{l:0,r:0,t:10,b:0},legend:{orientation:'h'},
+      scene:{xaxis:{title:'RS-Ratio'},yaxis:{title:'RS-Momentum'},zaxis:{title:''},camera:{eye:{x:1.6,y:1.4,z:.9}}}},{displaylogo:false,responsive:true});
+  };
+  if(window.Plotly){draw();return}
+  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js';sc.onload=draw;
+  sc.onerror=()=>{el.innerHTML='<p class="empty">The 3D library could not load. Check your connection and try again.</p>';delete el.dataset.on};document.head.appendChild(sc);
+}
+
 function rotationHTML(){
   const isSub=state.rot==='sub';
   const head='<h1>Rotation map</h1><p class="lead">Where each '+(isSub?'sub-sector':'sector')+' sits on strength and momentum, '+H().label.toLowerCase()+'-term view ('+H().about+').</p>'+
@@ -823,7 +946,7 @@ function secTotal(sec){return sec.s.reduce((a,y)=>a+y.x.length,0)}
 
 function buildNav(){
   const nav=$('#nav');nav.innerHTML='';
-  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['rotation','Rotation map'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
+  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
@@ -893,7 +1016,7 @@ function render(){
   document.querySelectorAll('#hz button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hz===state.hz)));
   const wl=$('#wlc');if(wl)wl.textContent=state.flags.size||'';
   const view=$('#view');
-  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,guide:guideHTML,compare:compareHTML};
+  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
   if(pages[state.page]){view.innerHTML=pages[state.page]();return}
   const secs=state.sector?DATA.filter(s=>slug(s.n)===state.sector):DATA;
   const q=state.q;
@@ -953,6 +1076,10 @@ $('#view').addEventListener('click',e=>{
   const ro=e.target.closest('[data-rot]');if(ro){rotStop();state.rot=ro.dataset.rot;state.rfocus=null;render();return}
   const rm=e.target.closest('[data-rotm]');if(rm){rotStop();state.rotm=rm.dataset.rotm;render();return}
   const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
+  const ob=e.target.closest('[data-obench],[data-orange],[data-ogrp]');if(ob){orbStop();if(ob.dataset.obench)state.obench=ob.dataset.obench;if(ob.dataset.orange){state.orange=ob.dataset.orange;state.oi=null;state.otr=null}if(ob.dataset.ogrp)state.ogrp=ob.dataset.ogrp;render();return}
+  if(e.target.closest('[data-oplay]')){orbPlay();return}
+  if(e.target.closest('[data-o3d]')){orb3D();return}
+  const of=e.target.closest('[data-ofocus]');if(of){const v=of.dataset.ofocus||null;state.ofocus=state.ofocus===v?null:v;render();return}
   const rf=e.target.closest('[data-rfocus]');if(rf){const v=rf.dataset.rfocus||null;state.rfocus=state.rfocus===v?null:v;render();return}
   if(e.target.closest('[data-compare]')){go('compare');return}
   if(e.target.closest('[data-cmpclear]')){state.cmp.clear();render();return}
