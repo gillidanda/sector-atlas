@@ -209,6 +209,7 @@ details.rules{margin:6px 0 0}details.rules summary{cursor:pointer;font-weight:50
 #qcard .qf{color:var(--muted);font-size:10.5px;margin-top:6px}
 body.railoff .wrap{grid-template-columns:minmax(0,1fr)}body.railoff .rail{display:none}body.railoff main{max-width:1400px}
 .cst .ixd{font-size:15px;font-weight:700}.cst td,.cst th{padding-left:6px;padding-right:6px}.cst td.tl{white-space:nowrap}
+#qcard table.qp{margin:2px 0 8px}#qcard table.qp th,#qcard table.qp td{text-align:center}
 </style>
 </head>
 <body>
@@ -1215,6 +1216,8 @@ buildNav();buildCaps();fromHash();
     const m=(typeof TK!=='undefined'&&TK[t])||{},F=(state==='ok'&&FUND.d[t])||null;
     const price=(typeof PD_ALL!=='undefined'&&PD_ALL&&PD_ALL[t])?PD_ALL[t].p:null;
     let h='<div class="qh"><b>'+esc(t)+'</b><span class="qs">'+esc(m.sub||'')+'</span></div>';
+    const P=(typeof PD_ALL!=='undefined'&&PD_ALL&&PD_ALL[t])||null;
+    if(P)h+='<table class="qp"><tr>'+['tw','tm','w','m','q','h'].map(k=>'<th>'+({tw:'Week',tm:'Month',w:'1W',m:'1M',q:'3M',h:'6M'})[k]+'</th>').join('')+'</tr><tr>'+['tw','tm','w','m','q','h'].map(k=>P[k]==null?'<td class="n">—</td>':'<td class="'+(P[k]>=0?'u':'d')+'">'+(P[k]>0?'+':'')+P[k].toFixed(1)+'%</td>').join('')+'</tr></table>';
     if(state==='loading'||state==='idle')return h+'<div class="n">Loading results…</div>';
     if(!F)return h+'<div class="n">No quarterly results available for this stock yet.</div>';
     const mc=(F.sh&&price)?F.sh*price/1e7:null;
