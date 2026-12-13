@@ -208,6 +208,7 @@ details.rules{margin:6px 0 0}details.rules summary{cursor:pointer;font-weight:50
 #qcard .u{color:var(--up)}#qcard .d{color:var(--down)}#qcard .n{color:var(--muted)}
 #qcard .qf{color:var(--muted);font-size:10.5px;margin-top:6px}
 body.railoff .wrap{grid-template-columns:minmax(0,1fr)}body.railoff .rail{display:none}body.railoff main{max-width:1400px}
+.cst .ixd{font-size:15px;font-weight:700}.cst td,.cst th{padding-left:6px;padding-right:6px}.cst td.tl{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -245,7 +246,7 @@ const HZ={
   medium:{label:'Medium',main:'m',fast:'m',slow:'q',about:'the last month',tip:'Ranks by 1-month returns. Confirms moves that have lasted.'},
   long:{label:'Long',main:'h',fast:'q',slow:'h',about:'the last 6 months',tip:'Ranks by 6-month returns. The big-picture leaders.'}
 };
-const PAGES=['indices','screener','tradelyf','nextday','setups','rotation','orbit','watchlist','guide','compare'];
+const PAGES=['indices','screener','tradelyf','nextday','setups','canslim','rotation','orbit','watchlist','guide','compare'];
 const savedHz=store.get('hz','medium');
 const state={sector:null,caps:new Set(['L','M','S']),q:'',open:new Set(),period:(HZ[savedHz]||HZ.medium).main,sort:'o',subsort:'size',gn:10,
   page:'sectors',hz:HZ[savedHz]?savedHz:'medium',flags:new Set(store.get('flags',[])),
@@ -880,6 +881,62 @@ function suRows(list,kind){
   });
   return h+'</tbody></table></div>';
 }
+/* ---------- CAN SLIM (canslim.js, built daily by scripts/update_canslim.py) ---------- */
+let CSD=null,csLoading=false;
+function loadCS(){
+  if(CSD||csLoading)return;csLoading=true;
+  const sc=document.createElement('script');sc.src='canslim.js?d='+new Date().toISOString().slice(0,10);
+  sc.onload=()=>{CSD=typeof CANS!=='undefined'?CANS:{err:1};csLoading=false;if(state.page==='canslim')render()};
+  sc.onerror=()=>{CSD={err:1};csLoading=false;if(state.page==='canslim')render()};
+  document.head.appendChild(sc);
+}
+const CSST={'Breakout':'Closed above the pivot in the last 5 days, still within 5% of it: the buy zone','Near pivot':'Within 5% below the pivot: get ready, buy as it clears the pivot on heavy volume','Above pivot':'Above the pivot but the breakout was more than 5 days ago','Extended':'More than 5% above the pivot: too late, wait for the next base','In base':'Still building its base, more than 5% under the pivot','Base too deep':'Fell more than 35% from its high: not a proper base','No base':'Made its high less than 5 weeks ago: no proper base yet'};
+function canslimHTML(){
+  const T='<h1>CAN SLIM</h1>';
+  if(!CSD){loadCS();return T+'<p class="empty">Loading…</p>'}
+  if(CSD.err||!CSD.d)return T+'<p class="empty">The CAN SLIM data has not been built yet. It is made with the evening update.</p>';
+  const v=state.csv||'all',m=CSD.m||{},mc={Uptrend:'var(--up)','Under pressure':'var(--mid,#b7791f)',Downtrend:'var(--down)'}[m.st]||'var(--muted)';
+  let rows=Object.entries(CSD.d).map(([s,r])=>Object.assign({s},r)).filter(r=>!TK[r.s]||state.caps.has(TK[r.s].cap));
+  rows=rows.filter(r=>v==='all'?r.sc===4:v==='near'?r.sc===3:v==='base'?(r.sc>=3&&(r.stage==='Near pivot'||r.stage==='Breakout')):r.sc>=2);
+  rows.sort((a,b)=>(b.sc-a.sc)||((b.rs||0)-(a.rs||0)));
+  COPY.cs=rows.map(r=>r.s);
+  const tb=(k,l,t)=>'<button type="button" data-csv="'+k+'" aria-pressed="'+(v===k)+'" title="'+t+'">'+l+'</button>';
+  const ok=(x,t)=>x==null?'<span class="ixd n" title="'+t+': no data">–</span>':'<span class="ixd '+(x?'u':'x')+'" title="'+t+(x?': passes':': fails')+'">'+(x?'✓':'✗')+'</span>';
+  const inr=x=>x==null?'–':'₹'+Math.round(x).toLocaleString('en-IN');
+  const pc0=x=>'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+Math.round(x)+'%</span>',bad=r=>r.stage==='No base'||r.stage==='Base too deep';
+  const P=typeof PERF!=='undefined'?PERF.d:{};
+  let h=T+'<p class="lead">William O’Neil’s CAN SLIM buy rules, checked every evening on all stocks. Each letter shows ✓ or ✗. <b>A</b> and <b>I</b> need yearly earnings, ROE and fund-ownership data the site doesn’t have yet, so they show –. Close of '+esc(fmtDate(CSD.asOf))+'.</p>'+
+    '<section class="perf" style="border-left:4px solid '+mc+'"><h2 style="margin:0">M · Market: <span style="color:'+mc+'">'+esc(m.st||'Unknown')+'</span></h2><p style="margin:6px 0 0">Nifty 500 is '+(m.a21?'above':'below')+' its 21-day, '+(m.a50?'above':'below')+' its 50-day and '+(m.a200?'above':'below')+' its 200-day average'+(m.fh!=null?', '+Math.abs(m.fh).toFixed(1)+'% below its 52-week high':'')+'. '+(m.st==='Uptrend'?'O’Neil’s rule: buying is allowed.':m.st==='Under pressure'?'O’Neil’s rule: be careful, buy less and only the best setups.':'O’Neil’s rule: don’t buy, three out of four stocks follow the market down.')+'</p></section>'+
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="Filter">'+tb('all','Pass C N S L','Passes every letter the site can check')+tb('base','3+ and at the pivot','At least 3 letters and sitting at or just through the pivot')+tb('near','Near misses (3 of 4)','Fails one letter')+tb('two','2 or more','Wider list')+'</div>'+copyBtn('cs')+'<span class="sectag">'+rows.length+' stocks</span></div>';
+  if(!rows.length)h+='<p class="empty">No stocks pass today. Try “Near misses”.</p>';
+  else{
+    h+='<div class="tw"><table class="st ixt cst"><thead><tr><th class="tl">Stock</th><th>Price</th>'+
+      '<th title="C: latest quarter EPS up 25%+ on a year earlier, and sales up 25%+ or speeding up">C</th><th title="EPS growth, latest quarter vs same quarter a year earlier">EPS</th><th title="Sales growth, same comparison">Sales</th>'+
+      '<th title="A: needs 3 years of annual earnings and ROE (not available yet)">A</th>'+
+      '<th title="N: within 15% of the 52-week high and at or just through a base pivot">N</th><th class="tl" title="Where the stock is against its base">Base</th>'+
+      '<th title="S: more volume on up days than down days over 50 days, and a breakout on 40%+ above-average volume">S</th><th title="Up-day volume ÷ down-day volume, last 50 days. Above 1 = accumulation">U/D vol</th>'+
+      '<th title="L: RS Rating 80 or more">L</th><th title="RS Rating 1–99: 12-month price strength, latest quarter counted twice, against all stocks">RS</th>'+
+      '<th title="I: fund ownership rising (not available yet)">I</th>'+
+      '<th title="Pivot: the high of the base. Buy as it clears this on heavy volume">Pivot</th><th title="Don’t buy more than 5% above the pivot">Buy up to</th><th title="Sell if it falls 8% below the pivot (O’Neil: cut every loss at 7–8%)">Stop</th></tr></thead><tbody>';
+    rows.forEach(r=>{const tk=TK[r.s],p=P[r.s];
+      h+='<tr><td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+'</td>'+
+        '<td>'+inr(p?p.p:null)+'</td>'+
+        '<td>'+ok(r.C,'C')+'</td><td>'+(r.eps==null?'–':pc0(r.eps))+'</td><td>'+(r.sal==null?'–':pc0(r.sal))+(r.acc?' <span class="sectag" title="Sales growth speeding up 3 quarters in a row">↑</span>':'')+'</td>'+
+        '<td>'+ok(null,'A')+'</td><td>'+ok(r.N,'N')+'</td><td class="tl" title="'+esc(CSST[r.stage]||'')+(r.wk?' · base '+r.wk+' weeks, '+r.dep+'% deep':'')+(r.bov?' · breakout volume '+r.bov+'× average':'')+'">'+esc(r.stage||'–')+(r.dist!=null&&r.stage!=='No base'&&r.stage!=='Base too deep'?' <span class="sectag">'+(r.dist>0?'+':'')+r.dist+'%</span>':'')+'</td>'+
+        '<td>'+ok(r.S,'S')+'</td><td>'+(r.ud==null?'–':r.ud.toFixed(2))+'</td><td>'+ok(r.L,'L')+'</td><td class="rating">'+(r.rs==null?'–':r.rs)+'</td><td>'+ok(null,'I')+'</td>'+
+        (bad(r)?'<td>–</td><td>–</td><td>–</td>':'<td>'+inr(r.piv)+'</td><td>'+inr(r.buy)+'</td><td>'+inr(r.stop)+'</td>')+'</tr>'});
+    h+='</tbody></table></div>';
+  }
+  h+='<section class="perf guide"><h2>How to read this</h2><ul>'+
+    '<li><b>C</b> uses the latest reported quarter against the same quarter a year earlier. A loss a year ago counts as a fail, since growth from a loss can’t be measured.</li>'+
+    '<li><b>N</b>: the base is measured from the stock’s highest point in the last 15 months (its pivot) to today. It must be at least 5 weeks long and no more than 35% deep. Hover the Base cell for its length and depth.</li>'+
+    '<li><b>S</b> and <b>L</b> come from daily prices and volume. RS 80 means the stock beat 80% of all stocks.</li>'+
+    '<li><b>A</b> and <b>I</b> will fill in once yearly results, ROE and shareholding data are added.</li>'+
+    '<li>Sell rules (from the book): cut every loss at 7–8%, take most profits at 20–25%, but hold 8 weeks if a stock jumps 20% within 3 weeks of its breakout. Never average down.</li>'+
+    '<li>O’Neil’s numbers come from US market studies. This is a screen, not investment advice.</li></ul></section>';
+  return h;
+}
+
 function setupsHTML(){
   if(!SU)return '<h1>Momentum setups</h1><p class="empty">No setup data yet. Run the Update prices workflow once, then reload.</p>';
   const sec=(t,id,kind,list,lead)=>'<section class="perf"><h2>'+t+' <span class="sectag">· '+list.length+'</span></h2><p class="lead">'+lead+'</p><div class="tools">'+copyBtn('su'+kind)+'</div>'+suRows(list,kind)+'</section>';
@@ -946,7 +1003,7 @@ function secTotal(sec){return sec.s.reduce((a,y)=>a+y.x.length,0)}
 
 function buildNav(){
   const nav=$('#nav');nav.innerHTML='';
-  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
+  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
@@ -1016,7 +1073,7 @@ function render(){
   document.querySelectorAll('#hz button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hz===state.hz)));
   const wl=$('#wlc');if(wl)wl.textContent=state.flags.size||'';
   const view=$('#view');
-  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
+  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
   if(pages[state.page]){view.innerHTML=pages[state.page]();return}
   const secs=state.sector?DATA.filter(s=>slug(s.n)===state.sector):DATA;
   const q=state.q;
@@ -1076,6 +1133,7 @@ $('#view').addEventListener('click',e=>{
   const ro=e.target.closest('[data-rot]');if(ro){rotStop();state.rot=ro.dataset.rot;state.rfocus=null;render();return}
   const rm=e.target.closest('[data-rotm]');if(rm){rotStop();state.rotm=rm.dataset.rotm;render();return}
   const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
+  const csb=e.target.closest('[data-csv]');if(csb){state.csv=csb.dataset.csv;render();return}
   const ob=e.target.closest('[data-obench],[data-orange],[data-ogrp]');if(ob){orbStop();if(ob.dataset.obench)state.obench=ob.dataset.obench;if(ob.dataset.orange){state.orange=ob.dataset.orange;state.oi=null;state.otr=null}if(ob.dataset.ogrp)state.ogrp=ob.dataset.ogrp;render();return}
   if(e.target.closest('[data-oplay]')){orbPlay();return}
   if(e.target.closest('[data-o3d]')){orb3D();return}
