@@ -10,6 +10,9 @@ Earnings Rating 1-99 (O'Neil / Minervini style), ranked against every stock, fro
 (each vs the same quarter a year earlier) and the yearly results: EPS 30% (latest, 8-quarter median,
 quarters up out of 8, acceleration), sales 20% (latest, median, quarters up), net profit 15% (same),
 net margin change 5%, 3-year EPS and sales growth 14%, ROE 7%, rising streaks 9%.
+Fundamental Rating 1-99: only EPS and sales (the results card's two numbers), last 8 quarters year on year:
+EPS 55% (latest 20%, median 20%, quarters up 10%, acceleration 5%), sales 45% (latest 15%, median 15%,
+quarters up 10%, acceleration 5%).
 Checklist: C = EPS +25% in each of the last 2 quarters; S = sales +25% or speeding up 3 quarters;
 A = yearly EPS +25% a year over 3 years and up every year; R = ROE 17%+; E = EPS growth speeding up;
 M = net margin up on a year ago. Code 33 (Minervini): EPS, sales and margins speeding up 3 quarters.
@@ -77,7 +80,7 @@ def main():
     hist = json.loads(HIST.read_text()) if HIST.exists() else {}
     today = date.today().isoformat()
     out = {}
-    allm, extra = {}, {}
+    allm, extra, sacc_map = {}, {}, {}
     for s in perf:
         q = sorted((fund.get(s) or {}).get("q") or [], key=lambda r: r[0], reverse=True)
         by = {r[0][:7]: r for r in q}
@@ -129,6 +132,8 @@ def main():
             "E": e0 is not None and e1 is not None and e0 > e1 and e0 > 0,            # EPS growth speeding up
             "M": (first(mg) or -1) > 0,                                               # net margin up on a year ago
         }
+        s0, s1 = first(sg), first(sg, 1)
+        sacc_map[s] = None if s0 is None or s1 is None else s0 - s1
         allm[s] = (e0, med(eg), ups(eg), acc, first(sg), med(sg), ups(sg), first(pg), med(pg), ups(pg),
                    first(mg), cagr, scagr, roe, min(qs, 8) + ys)
         extra[s] = {"pg": None if first(pg) is None else round(first(pg), 1),
@@ -147,13 +152,22 @@ def main():
     pct = df.rank(pct=True).fillna(0)
     comp = sum(pct[c] * w for c, w in W.items())
     rating = (1 + (comp.rank(pct=True, method="first") * 98).round()).clip(1, 99).astype(int).to_dict()
+    # Fundamental Rating: only EPS and sales, the two numbers on the results card (last 8 quarters, YoY)
+    FW = {"eps": .20, "epsm": .20, "epsu": .10, "eacc": .05, "sal": .15, "salm": .15, "salu": .10, "sacc": .05}
+    allm2 = {k: v for k, v in allm.items()}
+    df2 = pd.DataFrame.from_dict({k: (v[0], v[1], v[2], v[3], v[4], v[5], v[6]) for k, v in allm2.items()},
+                                 orient="index", columns=["eps", "epsm", "epsu", "eacc", "sal", "salm", "salu"]).astype(float)
+    df2["sacc"] = pd.Series(sacc_map).astype(float)
+    p2 = df2.rank(pct=True).fillna(0)
+    comp2 = sum(p2[c] * w for c, w in FW.items())
+    frating = (1 + (comp2.rank(pct=True, method="first") * 98).round()).clip(1, 99).astype(int).to_dict()
     for s in perf:
         q = (fund.get(s) or {}).get("q") or []
         qs, qh = quarter_streak(q) if q else (0, [])
         ys, cagr, yh = year_streak((IA.get(s) or {}).get("ann") or [])
         if not q and not yh:
             continue
-        rec = {"qs": qs, "ys": ys, "er": rating.get(s)}
+        rec = {"qs": qs, "ys": ys, "er": rating.get(s), "fr": frating.get(s)}
         rec.update({k: v for k, v in extra.get(s, {}).items() if v not in (None, False, "")})
         if cagr is not None:
             rec["cagr"] = cagr

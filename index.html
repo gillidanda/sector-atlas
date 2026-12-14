@@ -939,6 +939,16 @@ function canslimHTML(){
   return h;
 }
 
+/* fund.js is loaded once, shared by the Earnings page and the hover results card */
+const fundCbs=[];let fundTag=null;
+function loadFundOnce(cb){
+  if(typeof FUND!=='undefined'){cb&&cb(true);return}
+  if(cb)fundCbs.push(cb);if(fundTag)return;
+  fundTag=document.createElement('script');fundTag.src='fund.js?d='+new Date().toISOString().slice(0,10);
+  fundTag.onload=()=>{fundCbs.splice(0).forEach(f=>f(typeof FUND!=='undefined'))};
+  fundTag.onerror=()=>{fundCbs.splice(0).forEach(f=>f(false))};
+  document.head.appendChild(fundTag);
+}
 /* ---------- Earnings (earnings.js, built daily by scripts/update_earnings.py) ---------- */
 let ERD=null,erLoading=false,erFund=0;
 function loadER(){
@@ -950,8 +960,7 @@ function loadER(){
 }
 function erLoadFund(){
   if(typeof FUND!=='undefined'||erFund)return;erFund=1;
-  const sc=document.createElement('script');sc.src='fund.js?d='+new Date().toISOString().slice(0,10);
-  sc.onload=()=>{if(state.page==='earnings')render()};document.head.appendChild(sc);
+  loadFundOnce(()=>{if(state.page==='earnings')render()});
 }
 const ERCK={C:'C: EPS up 25%+ in each of the last 2 quarters (O’Neil)',S:'S: sales up 25%+, or sales growth speeding up 3 quarters (O’Neil / Minervini)',A:'A: yearly EPS up 25%+ a year over 3 years, up every year (O’Neil)',R:'R: ROE 17%+ (O’Neil)',E:'E: EPS growth speeding up (Minervini)',M:'M: net profit margin up on a year ago (Minervini)'};
 function erQuarters(s){
@@ -976,14 +985,14 @@ function earningsHTML(){
   if(ERD.err||!ERD.d)return T+'<p class="empty">The earnings data has not been built yet. It is made with the evening update.</p>';
   const v=state.erv||'all',P=typeof PERF!=='undefined'?PERF.d:{};
   const nck=r=>(r.chk||'').length;
-  const test={best:r=>r.qs>=4&&r.ys>=3,ck5:r=>nck(r)>=5,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2,c33:r=>!!r.c33,all:r=>true}[v];
+  const test={best:r=>r.qs>=4&&r.ys>=3,ck5:r=>nck(r)>=5,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2,c33:r=>!!r.c33,all:r=>true,fund:r=>true}[v];
   if(typeof FUND==='undefined')erLoadFund();
   const FD=typeof FUND!=='undefined'?FUND.d:null,mcap=s=>{const f=FD&&FD[s],p=P[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
   const mmin=state.ermc||0;
   let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s,mc:mcap(s)},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r)&&(!mmin||(r.mc!=null&&r.mc>=mmin)));
   const sk=state.ers||'er',RT=rateMap(H().main);
   const nz=x=>x==null?-1e9:x;
-  const key={er:r=>r.er||0,rt:r=>RT[r.s]||0,ck:r=>nck(r)*100+(r.er||0),qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eu:r=>(r.eu||0)*100+(r.er||0),su:r=>(r.su||0)*100+(r.er||0),pu:r=>(r.pu||0)*100+(r.er||0),
+  const key={er:r=>r.er||0,fr:r=>r.fr||0,rt:r=>RT[r.s]||0,ck:r=>nck(r)*100+(r.er||0),qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eu:r=>(r.eu||0)*100+(r.er||0),su:r=>(r.su||0)*100+(r.er||0),pu:r=>(r.pu||0)*100+(r.er||0),
     eg:r=>nz(r.eg),mc:r=>nz(r.mc),sg:r=>nz(r.sg),pg:r=>nz(r.pg),mg:r=>nz(r.mg),roe:r=>nz(r.roe),cagr:r=>nz(r.cagr),scagr:r=>nz(r.scagr),since:r=>r.since?-Date.parse(r.since):-1e15}[sk]
     ||(sk[0]==='p'?(r=>{const p=P[r.s];return p&&p[sk.slice(1)]!=null?p[sk.slice(1)]:-1e9}):(r=>r.er||0));
   rows.sort((a,b)=>key(b)-key(a)||((b.er||0)-(a.er||0)));
@@ -995,11 +1004,12 @@ function earningsHTML(){
   const of8=(x,n)=>'<span title="'+(x||0)+' of the last '+(n||0)+' quarters up on a year earlier"'+((x||0)>=7?' style="font-weight:700;color:var(--up)"':'')+'>'+(x||0)+'/'+(n||0)+'</span>';
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   let h=T+'<p class="lead">Fundamentals the way O’Neil and Minervini read them: the last <b>8 quarters</b> of EPS, sales and net profit (each against the same quarter a year earlier), whether growth is speeding up, profit margins, 3-year yearly growth and ROE. The <b>Earnings Rating</b> (1–99) ranks every stock on all of these, with steady growth weighted as much as big jumps. <b>Checks</b> shows which of the 6 rules a stock passes; hover it for details. A green <b>33</b> is Minervini’s Code 33. Click <b>▸</b> on any row to see its 8 quarters. Rebuilt every evening.</p>'+
-    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results')+tb('ck5','5+ checks','Passes at least 5 of the 6 O’Neil / Minervini checks')+tb('best','Rising 4+ quarters & 3+ years','EPS and sales up every quarter for a year and every year for 3 years')+tb('c33','Code 33','EPS, sales and margins speeding up 3 quarters in a row')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+'</div><label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty or 0 for all.">Min MCap ₹ <input id="ermc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(mmin||'')+'" style="width:90px"> cr</label>'+(mmin&&!FD?'<span class="sectag">loading company sizes…</span>':'')+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results')+tb('fund','By Fundamental Rating','Every stock, ranked by EPS and sales only (Fundamental Rating)')+tb('ck5','5+ checks','Passes at least 5 of the 6 O’Neil / Minervini checks')+tb('best','Rising 4+ quarters & 3+ years','EPS and sales up every quarter for a year and every year for 3 years')+tb('c33','Code 33','EPS, sales and margins speeding up 3 quarters in a row')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+'</div><label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty or 0 for all.">Min MCap ₹ <input id="ermc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(mmin||'')+'" style="width:90px"> cr</label>'+(mmin&&!FD?'<span class="sectag">loading company sizes…</span>':'')+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
   if(!rows.length)return h+'<p class="empty">No stocks in this list.</p>';
   const shown=rows.slice(0,state.ern||300);
   h+='<div class="tw"><table class="st ixt cst"><thead><tr><th></th><th class="tl">Stock</th><th>Price</th>'+th('mc','MCap ₹cr','Market cap in ₹ crore (shares × latest price)')+
     th('er','Earnings Rating','1–99 against all stocks: 8 quarters of EPS, sales and profit growth, acceleration, margins, 3-year growth, ROE and consistency. 90 = stronger than 90% of stocks')+
+    th('fr','Fund. Rating','Fundamental Rating 1–99: only EPS and sales, the two numbers on the results card. Last 8 quarters, each vs a year earlier: how big the latest growth is, the typical growth, how many quarters were up, and whether it is speeding up. 90 = stronger than 90% of stocks')+
     th('rt','Rating','1–99 price strength, as on the rest of the site (Short / Medium / Long switch)')+
     th('ck','Checks','O’Neil / Minervini checks passed, out of 6: C, S, A, R, E, M (hover a row’s value)')+
     th('eu','EPS ↑','Quarters of the last 8 with EPS up on a year earlier')+th('su','Sales ↑','Quarters of the last 8 with sales up on a year earlier')+th('pu','Profit ↑','Quarters of the last 8 with net profit up on a year earlier')+
@@ -1010,14 +1020,14 @@ function earningsHTML(){
   shown.forEach(r=>{const tk=TK[r.s],p=P[r.s],open=state.erq===r.s,ck=r.chk||'';
     h+='<tr><td><button type="button" class="ixm" data-erq="'+esc(r.s)+'" aria-expanded="'+open+'" title="Show the last 8 quarters">'+(open?'▾':'▸')+'</button></td>'+
       '<td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+(r.c33?' <span class="sectag" style="color:var(--up);font-weight:700" title="Minervini Code 33: EPS, sales and margins all speeding up 3 quarters in a row">33</span>':'')+'</td>'+
-      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td><td>'+(r.mc==null?'–':Math.round(r.mc).toLocaleString('en-IN'))+'</td><td class="rating">'+(r.er==null?'–':r.er)+'</td><td class="rating">'+(RT[r.s]!=null?RT[r.s]:'–')+'</td>'+
+      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td><td>'+(r.mc==null?'–':Math.round(r.mc).toLocaleString('en-IN'))+'</td><td class="rating">'+(r.er==null?'–':r.er)+'</td><td class="rating">'+(r.fr==null?'–':r.fr)+'</td><td class="rating">'+(RT[r.s]!=null?RT[r.s]:'–')+'</td>'+
       '<td title="'+esc(Object.keys(ERCK).map(k=>(ck.includes(k)?'✓ ':'✗ ')+ERCK[k]).join('\n'))+'" style="white-space:nowrap"><b>'+ck.length+'</b> <span class="sectag">'+(ck||'')+'</span></td>'+
       '<td>'+of8(r.eu,r.n8)+'</td><td>'+of8(r.su,r.n8)+'</td><td>'+of8(r.pu,r.n8)+'</td>'+
       '<td>'+g(r.eg)+'</td><td>'+g(r.sg)+'</td><td>'+g(r.pg)+'</td><td>'+(r.mg==null?'<span class="sectag">–</span>':'<span style="color:'+(r.mg>=0?'var(--up)':'var(--down)')+'">'+(r.mg>0?'+':'')+r.mg.toFixed(1)+'</span>')+'</td>'+
       '<td>'+(r.roe==null?'<span class="sectag">–</span>':Math.round(r.roe)+'%')+'</td><td>'+g(r.cagr)+'</td><td>'+g(r.scagr)+'</td>'+
       '<td>'+(r.qs>=8?'8+':r.qs)+'</td><td>'+r.ys+'</td>'+
       ['tw','tm','w','m','q','h'].map(k=>'<td>'+(p&&p[k]!=null?g1(p[k]):'–')+'</td>').join('')+'</tr>'+
-      (open?'<tr class="ixmem"><td></td><td colspan="26">'+erQuarters(r.s)+'</td></tr>':'');
+      (open?'<tr class="ixmem"><td></td><td colspan="27">'+erQuarters(r.s)+'</td></tr>':'');
   });
   h+='</tbody></table></div>';
   if(rows.length>shown.length)h+='<button type="button" class="more" data-ermore="1">Show more ('+shown.length+' of '+rows.length+' shown)</button>';
@@ -1224,7 +1234,7 @@ $('#view').addEventListener('click',e=>{
   const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
   const erq=e.target.closest('[data-erq]');if(erq){state.erq=state.erq===erq.dataset.erq?null:erq.dataset.erq;render();return}
   if(e.target.closest('[data-ermore]')){state.ern=(state.ern||300)+300;render();return}
-  const erb=e.target.closest('[data-erv]');if(erb){state.erv=erb.dataset.erv;state.ers='er';state.ern=300;render();return}
+  const erb=e.target.closest('[data-erv]');if(erb){state.erv=erb.dataset.erv;state.ers=erb.dataset.erv==='fund'?'fr':'er';state.ern=300;render();return}
   const ers=e.target.closest('[data-ers]');if(ers){state.ers=ers.dataset.ers;render();return}
   const csb=e.target.closest('[data-csv]');if(csb){state.csv=csb.dataset.csv;render();return}
   const ob=e.target.closest('[data-obench],[data-orange],[data-ogrp]');if(ob){orbStop();if(ob.dataset.obench)state.obench=ob.dataset.obench;if(ob.dataset.orange){state.orange=ob.dataset.orange;state.oi=null;state.otr=null}if(ob.dataset.ogrp)state.ogrp=ob.dataset.ogrp;render();return}
@@ -1294,10 +1304,8 @@ buildNav();buildCaps();fromHash();
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function load(cb){
     if(state==='ok')return cb();if(state==='loading'){card._cb=cb;return}
-    state='loading';card._cb=cb;const sc=document.createElement('script');
-    sc.src='fund.js?d='+new Date().toISOString().slice(0,10);
-    sc.onload=()=>{state=typeof FUND!=='undefined'?'ok':'none';card._cb&&card._cb()};
-    sc.onerror=()=>{state='none';card._cb&&card._cb()};document.head.appendChild(sc);
+    state='loading';card._cb=cb;if(typeof loadER==='function')loadER();
+    loadFundOnce(ok=>{state=ok?'ok':'none';card._cb&&card._cb()});
   }
   const ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4);
   const yago=d=>(+d.slice(0,4)-1)+d.slice(4);
@@ -1313,8 +1321,8 @@ buildNav();buildCaps();fromHash();
     if(P)h+='<table class="qp"><tr>'+['tw','tm','w','m','q','h'].map(k=>'<th>'+({tw:'Week',tm:'Month',w:'1W',m:'1M',q:'3M',h:'6M'})[k]+'</th>').join('')+'</tr><tr>'+['tw','tm','w','m','q','h'].map(k=>P[k]==null?'<td class="n">—</td>':'<td class="'+(P[k]>=0?'u':'d')+'">'+(P[k]>0?'+':'')+P[k].toFixed(1)+'%</td>').join('')+'</tr></table>';
     if(state==='loading'||state==='idle')return h+'<div class="n">Loading results…</div>';
     if(!F)return h+'<div class="n">No quarterly results available for this stock yet.</div>';
-    const mc=(F.sh&&price)?F.sh*price/1e7:null;
-    h+='<div style="margin-bottom:6px">MCap <b>'+(mc==null?'—':'₹'+(mc>=1000?(mc/1000).toFixed(1)+'K':mc.toFixed(0))+' cr')+'</b></div>';
+    const mc=(F.sh&&price)?F.sh*price/1e7:null,E=(typeof EARN!=='undefined'&&EARN.d[t])||null;
+    h+='<div style="margin-bottom:6px">MCap <b>'+(mc==null?'—':'₹'+(mc>=1000?(mc/1000).toFixed(1)+'K':mc.toFixed(0))+' cr')+'</b>'+(E?' &nbsp;·&nbsp; Fundamental Rating <b>'+(E.fr==null?'—':E.fr)+'</b> &nbsp;·&nbsp; Earnings Rating <b>'+(E.er==null?'—':E.er)+'</b>':'')+'</div>';
     const by={};F.q.forEach(r=>{by[r[0]]=r});
     h+='<table><tr><th>Qtr</th><th>EPS</th><th>YoY%</th><th>Sales</th><th>YoY%</th><th>NPM</th><th>OPM</th></tr>';
     F.q.slice(0,7).forEach(r=>{const y=by[yago(r[0])]||[];
