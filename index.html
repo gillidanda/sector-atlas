@@ -943,7 +943,7 @@ function canslimHTML(){
 let ERD=null,erLoading=false,erFund=0;
 function loadER(){
   if(ERD||erLoading)return;erLoading=true;
-  const sc=document.createElement('script');sc.src='earnings.js?d='+new Date().toISOString().slice(0,13);
+  const sc=document.createElement('script');sc.src='earnings.js?d='+Math.floor(Date.now()/6e5);
   sc.onload=()=>{ERD=typeof EARN!=='undefined'?EARN:{err:1};erLoading=false;if(state.page==='earnings')render()};
   sc.onerror=()=>{ERD={err:1};erLoading=false;if(state.page==='earnings')render()};
   document.head.appendChild(sc);
