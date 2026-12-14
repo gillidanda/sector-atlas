@@ -20,7 +20,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "ianapi.json"
 URL = "https://stock.indianapi.in/stock"
-FIRST_LOAD = 400   # per run while some stocks were never fetched (about 5 evenings for all ~2,000)
+FIRST_LOAD = int(os.environ.get("IANAPI_FIRST", "400"))   # per run while some stocks were never fetched (about 5 evenings for all ~2,000)
 MAX_PER_RUN = 100  # per run afterwards: ~26 runs a month = 2,600 requests, inside the 5,000 limit
 REFRESH_DAYS = 30
 

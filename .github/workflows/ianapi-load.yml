@@ -1,0 +1,35 @@
+name: IndianAPI full load (manual)
+# One-off / occasional: fetch yearly results, ROE and fund ownership for every stock not yet loaded,
+# then rebuild fund.js for the hover cards. Run from the Actions tab. Uses about 1 request per stock.
+on:
+  workflow_dispatch: {}
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install requests yfinance pandas
+      - name: Fetch from IndianAPI
+        env:
+          INDIANAPI_KEY: ${{ secrets.INDIANAPI_KEY }}
+          IANAPI_FIRST: "2500"
+        run: python scripts/update_ianapi.py
+      - name: Rebuild hover-card results
+        continue-on-error: true
+        run: python scripts/update_fund.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/ianapi.json fund.js data/fund.json
+          git diff --cached --quiet && exit 0
+          git commit -m "IndianAPI full load"
+          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 5; done
+          exit 1
