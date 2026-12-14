@@ -6,14 +6,13 @@ A stock qualifies when its earnings and sales keep rising:
             quarters in a row (the streak). Year-on-year avoids seasonal swings.
   Years:    yearly EPS and yearly sales both up on the year before, for each of the latest years.
 "Best" = at least 4 quarters and 3 years in a row.
-Earnings Rating 1-99 (O'Neil / Minervini style), ranked against every stock: EPS growth (latest 12%,
-4-quarter median 10%, acceleration 5%), sales growth (latest 8%, median 8%, acceleration 4%), net profit
-growth 10%, net margin change 5%, 3-year EPS growth 10%, ROE 8%, consistency 20% (quarters of the last 4
-with EPS and sales up, plus the quarterly and yearly rising streaks). "Code 33" (Minervini): EPS, sales and margins all
-speeding up three quarters in a row. The page also lists shorter streaks.
-The date each stock first made the best list is kept in data/earnings_hist.json.
-
-Data: fund.js (quarters, Yahoo + IndianAPI) and data/ianapi.json (years). Run after update_fund.py.
+Earnings Rating 1-99 (O'Neil / Minervini style), ranked against every stock, from the last 8 quarters
+(each vs the same quarter a year earlier) and the yearly results: EPS 30% (latest, 8-quarter median,
+quarters up out of 8, acceleration), sales 20% (latest, median, quarters up), net profit 15% (same),
+net margin change 5%, 3-year EPS and sales growth 14%, ROE 7%, rising streaks 9%.
+Checklist: C = EPS +25% in each of the last 2 quarters; S = sales +25% or speeding up 3 quarters;
+A = yearly EPS +25% a year over 3 years and up every year; R = ROE 17%+; E = EPS growth speeding up;
+M = net margin up on a year ago. Code 33 (Minervini): EPS, sales and margins speeding up 3 quarters.
 """
 import json
 from datetime import date, datetime, timezone
@@ -83,44 +82,67 @@ def main():
         q = sorted((fund.get(s) or {}).get("q") or [], key=lambda r: r[0], reverse=True)
         by = {r[0][:7]: r for r in q}
 
-        def yoy(r, i):
-            ago = by.get((pd.Timestamp(r[0]) - pd.DateOffset(years=1)).strftime("%Y-%m"))
-            return g(r[i], ago[i]) if ago else None
+        def ago(r):
+            return by.get((pd.Timestamp(r[0]) - pd.DateOffset(years=1)).strftime("%Y-%m"))
 
         def margin(r):
             return r[3] / r[1] * 100 if r and r[1] and r[3] is not None and r[1] > 0 else None
-        eg = [yoy(r, 2) for r in q[:4]]          # EPS growth, newest first
-        sg = [yoy(r, 1) for r in q[:4]]          # sales growth
-        pg = [yoy(r, 3) for r in q[:4]]          # net profit growth
-        mg = []                                  # net margin change vs a year earlier (points)
-        for r in q[:4]:
-            ago = by.get((pd.Timestamp(r[0]) - pd.DateOffset(years=1)).strftime("%Y-%m"))
-            m1, m0 = margin(r), margin(ago)
+        eg, sg, pg, mg = [], [], [], []           # last 8 quarters, newest first, year-on-year
+        for r in q[:8]:
+            a0 = ago(r)
+            if not a0:
+                break
+            eg.append(g(r[2], a0[2]))
+            sg.append(g(r[1], a0[1]))
+            pg.append(g(r[3], a0[3]))
+            m1, m0 = margin(r), margin(a0)
             mg.append(None if m1 is None or m0 is None else m1 - m0)
         qs, _ = quarter_streak(q) if q else (0, [])
-        ys, cagr, _ = year_streak((IA.get(s) or {}).get("ann") or [])
-        roe = (IA.get(s) or {}).get("roe")
+        ia = IA.get(s) or {}
+        ys, cagr, _ = year_streak(ia.get("ann") or [])
+        ann = [r for r in ia.get("ann") or [] if r[2] is not None]
+        scagr = round(((ann[0][2] / ann[3][2]) ** (1 / 3) - 1) * 100, 1) \
+            if len(ann) >= 4 and ann[3][2] > 0 and ann[0][2] > 0 else None
+        roe = ia.get("roe")
 
-        def acc(x):  # latest growth minus the quarter before: positive = speeding up
-            return x[0] - x[1] if len(x) > 1 and x[0] is not None and x[1] is not None else None
-        # Minervini "code 33": EPS, sales and margins all speeding up for 3 quarters in a row
-        def up3(x):
-            return len(x) >= 3 and all(v is not None for v in x[:3]) and x[0] > x[1] > x[2]
-        c33 = up3(eg) and up3(sg) and up3(mg)
         def med(x):
             v = sorted(a for a in x if a is not None)
             return v[len(v) // 2] if len(v) >= 3 else None
-        ups = sum(1 for a, b in zip(eg, sg) if a is not None and b is not None and a > 0 and b > 0)
-        allm[s] = (eg[0] if eg else None, med(eg), acc(eg), sg[0] if sg else None, med(sg), acc(sg),
-                   pg[0] if pg else None, mg[0] if mg else None, cagr, roe, ups + min(qs, 8) / 2 + ys)
-        extra[s] = {"pg": None if not pg or pg[0] is None else round(pg[0], 1),
-                    "mg": None if not mg or mg[0] is None else round(mg[0], 1), "c33": c33,
-                    "roe": None if roe is None else round(roe, 1)}
-    cols = ["eps", "epsm", "eacc", "sal", "salm", "sacc", "prof", "marg", "cagr", "roe", "st"]
-    # O'Neil / Minervini style: EPS, sales and profit growth, acceleration, margins, yearly growth, ROE
-    # Consistency matters as much as the size of the jump: medians of the last 4 quarters and the streaks
-    W = {"eps": .12, "epsm": .10, "eacc": .05, "sal": .08, "salm": .08, "sacc": .04, "prof": .10, "marg": .05,
-         "cagr": .10, "roe": .08, "st": .20}
+
+        def ups(x):
+            return sum(1 for a in x if a is not None and a > 0)
+
+        def first(x, i=0):
+            return x[i] if len(x) > i else None
+        e0, e1, e2 = first(eg), first(eg, 1), first(eg, 2)
+        acc = None if e0 is None or e1 is None else e0 - e1
+
+        def up3(x):
+            return len(x) >= 3 and all(v is not None for v in x[:3]) and x[0] > x[1] > x[2]
+        c33 = up3(eg) and up3(sg) and up3(mg)
+        # O'Neil / Minervini checklist
+        checks = {
+            "C": e0 is not None and e1 is not None and e0 >= 25 and e1 >= 25,         # EPS +25% last 2 quarters
+            "S": (first(sg) or -1) >= 25 or up3(sg),                                  # sales +25% or speeding up
+            "A": cagr is not None and cagr >= 25 and ys >= 3,                         # yearly EPS +25%, 3 years up
+            "R": roe is not None and roe >= 17,                                       # ROE 17%+
+            "E": e0 is not None and e1 is not None and e0 > e1 and e0 > 0,            # EPS growth speeding up
+            "M": (first(mg) or -1) > 0,                                               # net margin up on a year ago
+        }
+        allm[s] = (e0, med(eg), ups(eg), acc, first(sg), med(sg), ups(sg), first(pg), med(pg), ups(pg),
+                   first(mg), cagr, scagr, roe, min(qs, 8) + ys)
+        extra[s] = {"pg": None if first(pg) is None else round(first(pg), 1),
+                    "mg": None if first(mg) is None else round(first(mg), 1), "c33": c33,
+                    "roe": None if roe is None else round(roe, 1), "scagr": scagr,
+                    "eu": ups(eg), "su": ups(sg), "pu": ups(pg), "n8": len(eg),
+                    "chk": "".join(k for k, v in checks.items() if v)}
+    cols = ["eps", "epsm", "epsu", "eacc", "sal", "salm", "salu", "prof", "profm", "profu",
+            "marg", "cagr", "scagr", "roe", "st"]
+    # 8 quarters of EPS, sales and profit (size, typical level, how often up), speed-up, margins, years, ROE
+    W = {"eps": .09, "epsm": .08, "epsu": .08, "eacc": .05,
+         "sal": .06, "salm": .07, "salu": .07,
+         "prof": .05, "profm": .05, "profu": .05,
+         "marg": .05, "cagr": .08, "scagr": .06, "roe": .07, "st": .09}
     df = pd.DataFrame.from_dict(allm, orient="index", columns=cols).astype(float)
     pct = df.rank(pct=True).fillna(0)
     comp = sum(pct[c] * w for c, w in W.items())
@@ -131,8 +153,8 @@ def main():
         ys, cagr, yh = year_streak((IA.get(s) or {}).get("ann") or [])
         if not q and not yh:
             continue
-        rec = {"qs": qs, "ys": ys, "qh": qh[:4], "yh": yh[:4], "er": rating.get(s)}
-        rec.update({k: v for k, v in extra.get(s, {}).items() if v not in (None, False)})
+        rec = {"qs": qs, "ys": ys, "er": rating.get(s)}
+        rec.update({k: v for k, v in extra.get(s, {}).items() if v not in (None, False, "")})
         if cagr is not None:
             rec["cagr"] = cagr
         if qh:

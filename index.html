@@ -940,7 +940,7 @@ function canslimHTML(){
 }
 
 /* ---------- Earnings (earnings.js, built daily by scripts/update_earnings.py) ---------- */
-let ERD=null,erLoading=false;
+let ERD=null,erLoading=false,erFund=0;
 function loadER(){
   if(ERD||erLoading)return;erLoading=true;
   const sc=document.createElement('script');sc.src='earnings.js?d='+new Date().toISOString().slice(0,13);
@@ -948,37 +948,79 @@ function loadER(){
   sc.onerror=()=>{ERD={err:1};erLoading=false;if(state.page==='earnings')render()};
   document.head.appendChild(sc);
 }
+function erLoadFund(){
+  if(typeof FUND!=='undefined'||erFund)return;erFund=1;
+  const sc=document.createElement('script');sc.src='fund.js?d='+new Date().toISOString().slice(0,10);
+  sc.onload=()=>{if(state.page==='earnings')render()};document.head.appendChild(sc);
+}
+const ERCK={C:'C: EPS up 25%+ in each of the last 2 quarters (O’Neil)',S:'S: sales up 25%+, or sales growth speeding up 3 quarters (O’Neil / Minervini)',A:'A: yearly EPS up 25%+ a year over 3 years, up every year (O’Neil)',R:'R: ROE 17%+ (O’Neil)',E:'E: EPS growth speeding up (Minervini)',M:'M: net profit margin up on a year ago (Minervini)'};
+function erQuarters(s){
+  if(typeof FUND==='undefined'){erLoadFund();return '<p class="empty">Loading results…</p>'}
+  const F=FUND.d[s];if(!F||!F.q)return '<p class="empty">No quarterly results.</p>';
+  const q=F.q.slice().sort((a,b)=>a[0]<b[0]?1:-1),by={};q.forEach(r=>by[r[0].slice(0,7)]=r);
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4);
+  const ago=d=>(+d.slice(0,4)-1)+d.slice(4,7);
+  const gr=(a,b)=>a==null||b==null||b<=0?null:(a/b-1)*100;
+  const c=x=>x==null?'<td class="n">—</td>':'<td style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+Math.round(x)+'%</td>';
+  const n=(x,d)=>x==null?'—':x.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const mgn=r=>r&&r[1]>0&&r[3]!=null?r[3]/r[1]*100:null;
+  let h='<table class="st ixt" style="width:auto;margin:6px 0 10px"><thead><tr><th class="tl">Quarter</th><th>EPS ₹</th><th>EPS YoY</th><th>Sales ₹cr</th><th>Sales YoY</th><th>Profit ₹cr</th><th>Profit YoY</th><th>Net margin</th><th>Margin vs yr ago</th></tr></thead><tbody>';
+  q.slice(0,8).forEach(r=>{const a=by[ago(r[0])]||null,m=mgn(r),m0=mgn(a);
+    h+='<tr><td class="tl">'+ql(r[0])+'</td><td>'+n(r[2],2)+'</td>'+c(a?gr(r[2],a[2]):null)+'<td>'+n(r[1],1)+'</td>'+c(a?gr(r[1],a[1]):null)+'<td>'+n(r[3],1)+'</td>'+c(a?gr(r[3],a[3]):null)+
+      '<td>'+(m==null?'—':m.toFixed(1)+'%')+'</td><td>'+(m==null||m0==null?'—':'<span style="color:'+(m>=m0?'var(--up)':'var(--down)')+'">'+(m>=m0?'+':'')+(m-m0).toFixed(1)+' pts</span>')+'</td></tr>'});
+  return h+'</tbody></table>';
+}
 function earningsHTML(){
   const T='<h1>Earnings</h1>';
   if(!ERD){loadER();return T+'<p class="empty">Loading…</p>'}
   if(ERD.err||!ERD.d)return T+'<p class="empty">The earnings data has not been built yet. It is made with the evening update.</p>';
   const v=state.erv||'all',P=typeof PERF!=='undefined'?PERF.d:{};
-  const test={best:r=>r.qs>=4&&r.ys>=3,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2,c33:r=>!!r.c33,all:r=>true}[v];
+  const nck=r=>(r.chk||'').length;
+  const test={best:r=>r.qs>=4&&r.ys>=3,ck5:r=>nck(r)>=5,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2,c33:r=>!!r.c33,all:r=>true}[v];
   let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r));
-  const sk=state.ers||(v==='all'?'er':'qs'),RT=rateMap(H().main);
-  const key={qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eg:r=>r.eg==null?-1e9:r.eg,sg:r=>r.sg==null?-1e9:r.sg,cagr:r=>r.cagr==null?-1e9:r.cagr,since:r=>r.since?-Date.parse(r.since):-1e15,er:r=>r.er||0,pg:r=>r.pg==null?-1e9:r.pg,mg:r=>r.mg==null?-1e9:r.mg,roe:r=>r.roe==null?-1e9:r.roe,rt:r=>RT[r.s]||0}[sk]||(sk[0]==='p'?(r=>{const p=P[r.s];return p&&p[sk.slice(1)]!=null?p[sk.slice(1)]:-1e9}):null)||(r=>r.qs);
-  rows.sort((a,b)=>key(b)-key(a)||((b.eg||0)-(a.eg||0)));
+  const sk=state.ers||'er',RT=rateMap(H().main);
+  const nz=x=>x==null?-1e9:x;
+  const key={er:r=>r.er||0,rt:r=>RT[r.s]||0,ck:r=>nck(r)*100+(r.er||0),qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eu:r=>(r.eu||0)*100+(r.er||0),su:r=>(r.su||0)*100+(r.er||0),pu:r=>(r.pu||0)*100+(r.er||0),
+    eg:r=>nz(r.eg),sg:r=>nz(r.sg),pg:r=>nz(r.pg),mg:r=>nz(r.mg),roe:r=>nz(r.roe),cagr:r=>nz(r.cagr),scagr:r=>nz(r.scagr),since:r=>r.since?-Date.parse(r.since):-1e15}[sk]
+    ||(sk[0]==='p'?(r=>{const p=P[r.s];return p&&p[sk.slice(1)]!=null?p[sk.slice(1)]:-1e9}):(r=>r.er||0));
+  rows.sort((a,b)=>key(b)-key(a)||((b.er||0)-(a.er||0)));
   COPY.er=rows.map(r=>r.s);
   const tb=(k,l,t)=>'<button type="button" data-erv="'+k+'" aria-pressed="'+(v===k)+'" title="'+t+'">'+l+'</button>';
   const th=(k,l,t)=>'<th title="'+t+'"><button type="button" data-ers="'+k+'" aria-pressed="'+(sk===k)+'">'+l+(sk===k?' ↓':'')+'</button></th>';
-  const g1=x=>'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+x.toFixed(1)+'%</span>';
   const g=x=>x==null?'<span class="sectag">–</span>':'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+Math.round(x)+'%</span>';
-  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4);
-  let h=T+'<p class="lead">Stocks whose earnings and sales keep rising. <b>Quarters</b>: how many of the latest quarters in a row had EPS <i>and</i> sales higher than the same quarter a year earlier. <b>Years</b>: how many of the latest years in a row had yearly EPS <i>and</i> sales higher than the year before. The best list needs 4+ quarters and 3+ years. The <b>Earnings Rating</b> ranks every stock O’Neil / Minervini style on EPS, sales and profit growth, whether they are speeding up, margins, 3-year growth and ROE. A green <b>33</b> marks Minervini’s Code 33: EPS, sales and margins all speeding up three quarters in a row. Rebuilt every evening; results from Yahoo Finance and IndianAPI.</p>'+
-    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results, to rank by EPS Rating or any column')+tb('best','Best: 4+ quarters & 3+ years','Earnings and sales up every quarter for a year and every year for 3 years')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+tb('wide','2+ quarters & 2+ years','Wider list')+tb('c33','Code 33','Minervini: EPS, sales and margins speeding up 3 quarters in a row')+'</div>'+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
+  const g1=x=>'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+x.toFixed(1)+'%</span>';
+  const of8=(x,n)=>'<span title="'+(x||0)+' of the last '+(n||0)+' quarters up on a year earlier"'+((x||0)>=7?' style="font-weight:700;color:var(--up)"':'')+'>'+(x||0)+'/'+(n||0)+'</span>';
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let h=T+'<p class="lead">Fundamentals the way O’Neil and Minervini read them: the last <b>8 quarters</b> of EPS, sales and net profit (each against the same quarter a year earlier), whether growth is speeding up, profit margins, 3-year yearly growth and ROE. The <b>Earnings Rating</b> (1–99) ranks every stock on all of these, with steady growth weighted as much as big jumps. <b>Checks</b> shows which of the 6 rules a stock passes; hover it for details. A green <b>33</b> is Minervini’s Code 33. Click <b>▸</b> on any row to see its 8 quarters. Rebuilt every evening.</p>'+
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results')+tb('ck5','5+ checks','Passes at least 5 of the 6 O’Neil / Minervini checks')+tb('best','Rising 4+ quarters & 3+ years','EPS and sales up every quarter for a year and every year for 3 years')+tb('c33','Code 33','EPS, sales and margins speeding up 3 quarters in a row')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+'</div>'+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
   if(!rows.length)return h+'<p class="empty">No stocks in this list.</p>';
-  h+='<div class="tw"><table class="st ixt cst"><thead><tr><th class="tl">Stock</th><th>Price</th>'+th('er','Earnings Rating','1–99, O’Neil / Minervini style, against all stocks: EPS growth and acceleration, sales growth and acceleration, net profit growth, margin change, 3-year EPS growth, ROE and the rising streaks. 90 = stronger than 90% of stocks')+th('rt','Rating','1–99: price strength, same as the stock ratings elsewhere (uses the Short / Medium / Long switch)')+
-    th('qs','Quarters','Quarters in a row with EPS and sales both up year on year (8 is the most the data can show)')+th('ys','Years','Years in a row with yearly EPS and sales both up')+
-    
-    '<th class="tl" title="EPS growth, year on year, for the last 4 quarters (newest first). Click to sort by the latest"><button type="button" data-ers="eg" aria-pressed="'+(sk==='eg')+'">EPS, last 4 Q'+(sk==='eg'?' ↓':'')+'</button></th>'+th('sg','Sales','Latest quarter sales vs the same quarter a year earlier')+th('pg','Profit','Latest quarter net profit vs the same quarter a year earlier')+th('mg','Margin','Change in net profit margin vs the same quarter a year earlier, in % points')+th('roe','ROE','Return on equity, latest year')+th('cagr','3Y EPS','Yearly EPS growth per year over the last 3 years')+
-    [['tw','Week','This week so far'],['tm','Month','This month so far'],['w','1W','Last 1 week'],['m','1M','Last 1 month'],['q','3M','Last 3 months'],['h','6M','Last 6 months']].map(([k,l,t])=>th('p'+k,l,'Price change: '+t)).join('')+th('since','Since','The day this stock first made the best list (kept since this page started)')+'</tr></thead><tbody>';
-  rows.forEach(r=>{const tk=TK[r.s],p=P[r.s];
-    h+='<tr><td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+(r.c33?' <span class="sectag" style="color:var(--up);font-weight:700" title="Minervini Code 33: EPS, sales and margins all speeding up 3 quarters in a row">33</span>':'')+'</td>'+
-      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td>'+
-      '<td class="rating">'+(r.er==null?'–':r.er)+'</td><td class="rating">'+(RT[r.s]!=null?RT[r.s]:'–')+'</td><td><b>'+(r.qs>=8?'8+':r.qs)+'</b></td><td><b>'+r.ys+'</b></td>'+
-      '<td class="tl" style="white-space:nowrap">'+(r.qh||[]).map(q=>'<span title="'+ql(q[0])+': EPS '+(q[1]==null?'n/a':q[1]+'%')+', sales '+(q[2]==null?'n/a':q[2]+'%')+'" style="margin-right:6px">'+g(q[1])+'</span>').join('')+'</td>'+
-      '<td>'+g(r.sg)+'</td><td>'+g(r.pg)+'</td><td>'+(r.mg==null?'<span class="sectag">–</span>':'<span style="color:'+(r.mg>=0?'var(--up)':'var(--down)')+'">'+(r.mg>0?'+':'')+r.mg.toFixed(1)+'</span>')+'</td><td>'+(r.roe==null?'<span class="sectag">–</span>':Math.round(r.roe)+'%')+'</td><td title="'+(r.yh||[]).map(y=>'FY'+y[0]+': EPS '+y[1]).join(' · ')+'">'+g(r.cagr)+'</td>'+['tw','tm','w','m','q','h'].map(k=>'<td>'+(p&&p[k]!=null?g1(p[k]):'–')+'</td>').join('')+'<td style="white-space:nowrap">'+(r.since?esc(ql(r.since).replace('-',' ')).replace(/^/,r.since.slice(8,10)+' '):'–')+'</td></tr>'});
-  return h+'</tbody></table></div><section class="perf guide"><h2>How to read this</h2><ul><li>Year on year means each quarter is compared with the same quarter a year earlier, so festive or seasonal quarters don’t give false signals.</li><li>A quarter only counts if EPS and sales both grew. A loss a year earlier doesn’t count, since growth from a loss can’t be measured.</li><li>Hover a stock name for its full results card, and hover the small numbers for each quarter’s sales growth too.</li><li>Rising earnings alone don’t make a buy: check the chart, the market (see CAN SLIM) and the price you pay.</li></ul></section>';
+  const shown=rows.slice(0,state.ern||300);
+  h+='<div class="tw"><table class="st ixt cst"><thead><tr><th></th><th class="tl">Stock</th><th>Price</th>'+
+    th('er','Earnings Rating','1–99 against all stocks: 8 quarters of EPS, sales and profit growth, acceleration, margins, 3-year growth, ROE and consistency. 90 = stronger than 90% of stocks')+
+    th('rt','Rating','1–99 price strength, as on the rest of the site (Short / Medium / Long switch)')+
+    th('ck','Checks','O’Neil / Minervini checks passed, out of 6: C, S, A, R, E, M (hover a row’s value)')+
+    th('eu','EPS ↑','Quarters of the last 8 with EPS up on a year earlier')+th('su','Sales ↑','Quarters of the last 8 with sales up on a year earlier')+th('pu','Profit ↑','Quarters of the last 8 with net profit up on a year earlier')+
+    th('eg','EPS','Latest quarter EPS vs a year earlier')+th('sg','Sales','Latest quarter sales vs a year earlier')+th('pg','Profit','Latest quarter net profit vs a year earlier')+th('mg','Margin','Change in net margin vs a year earlier, % points')+
+    th('roe','ROE','Return on equity, latest year')+th('cagr','3Y EPS','Yearly EPS growth per year, last 3 years')+th('scagr','3Y Sales','Yearly sales growth per year, last 3 years')+
+    th('qs','Qtrs','Quarters in a row with EPS and sales both up')+th('ys','Yrs','Years in a row with yearly EPS and sales both up')+
+    [['tw','Week','This week so far'],['tm','Month','This month so far'],['w','1W','Last 1 week'],['m','1M','Last 1 month'],['q','3M','Last 3 months'],['h','6M','Last 6 months']].map(([k,l,t])=>th('p'+k,l,'Price change: '+t)).join('')+'</tr></thead><tbody>';
+  shown.forEach(r=>{const tk=TK[r.s],p=P[r.s],open=state.erq===r.s,ck=r.chk||'';
+    h+='<tr><td><button type="button" class="ixm" data-erq="'+esc(r.s)+'" aria-expanded="'+open+'" title="Show the last 8 quarters">'+(open?'▾':'▸')+'</button></td>'+
+      '<td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+(r.c33?' <span class="sectag" style="color:var(--up);font-weight:700" title="Minervini Code 33: EPS, sales and margins all speeding up 3 quarters in a row">33</span>':'')+'</td>'+
+      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td><td class="rating">'+(r.er==null?'–':r.er)+'</td><td class="rating">'+(RT[r.s]!=null?RT[r.s]:'–')+'</td>'+
+      '<td title="'+esc(Object.keys(ERCK).map(k=>(ck.includes(k)?'✓ ':'✗ ')+ERCK[k]).join('\n'))+'" style="white-space:nowrap"><b>'+ck.length+'</b> <span class="sectag">'+(ck||'')+'</span></td>'+
+      '<td>'+of8(r.eu,r.n8)+'</td><td>'+of8(r.su,r.n8)+'</td><td>'+of8(r.pu,r.n8)+'</td>'+
+      '<td>'+g(r.eg)+'</td><td>'+g(r.sg)+'</td><td>'+g(r.pg)+'</td><td>'+(r.mg==null?'<span class="sectag">–</span>':'<span style="color:'+(r.mg>=0?'var(--up)':'var(--down)')+'">'+(r.mg>0?'+':'')+r.mg.toFixed(1)+'</span>')+'</td>'+
+      '<td>'+(r.roe==null?'<span class="sectag">–</span>':Math.round(r.roe)+'%')+'</td><td>'+g(r.cagr)+'</td><td>'+g(r.scagr)+'</td>'+
+      '<td>'+(r.qs>=8?'8+':r.qs)+'</td><td>'+r.ys+'</td>'+
+      ['tw','tm','w','m','q','h'].map(k=>'<td>'+(p&&p[k]!=null?g1(p[k]):'–')+'</td>').join('')+'</tr>'+
+      (open?'<tr class="ixmem"><td></td><td colspan="25">'+erQuarters(r.s)+'</td></tr>':'');
+  });
+  h+='</tbody></table></div>';
+  if(rows.length>shown.length)h+='<button type="button" class="more" data-ermore="1">Show more ('+shown.length+' of '+rows.length+' shown)</button>';
+  return h+'<section class="perf guide"><h2>How to read this</h2><ul><li><b>EPS ↑ / Sales ↑ / Profit ↑</b>: of the last 8 quarters, how many were up on the same quarter a year earlier. 8/8 means growth every single quarter for two years.</li>'+
+    '<li><b>Checks</b>: '+Object.values(ERCK).join('; ')+'.</li><li><b>Code 33</b> (Minervini): EPS growth, sales growth and profit margins all rising three quarters in a row.</li>'+
+    '<li>A loss a year earlier can’t give a growth %, so that quarter shows “—” and doesn’t count as up.</li><li>Good earnings don’t make a buy on their own: check the chart, the market (see CAN SLIM) and the price you pay.</li></ul></section>';
 }
 
 function setupsHTML(){
@@ -1177,7 +1219,9 @@ $('#view').addEventListener('click',e=>{
   const ro=e.target.closest('[data-rot]');if(ro){rotStop();state.rot=ro.dataset.rot;state.rfocus=null;render();return}
   const rm=e.target.closest('[data-rotm]');if(rm){rotStop();state.rotm=rm.dataset.rotm;render();return}
   const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
-  const erb=e.target.closest('[data-erv]');if(erb){state.erv=erb.dataset.erv;if(state.erv==='all'||state.erv==='c33')state.ers='er';render();return}
+  const erq=e.target.closest('[data-erq]');if(erq){state.erq=state.erq===erq.dataset.erq?null:erq.dataset.erq;render();return}
+  if(e.target.closest('[data-ermore]')){state.ern=(state.ern||300)+300;render();return}
+  const erb=e.target.closest('[data-erv]');if(erb){state.erv=erb.dataset.erv;state.ers='er';state.ern=300;render();return}
   const ers=e.target.closest('[data-ers]');if(ers){state.ers=ers.dataset.ers;render();return}
   const csb=e.target.closest('[data-csv]');if(csb){state.csv=csb.dataset.csv;render();return}
   const ob=e.target.closest('[data-obench],[data-orange],[data-ogrp]');if(ob){orbStop();if(ob.dataset.obench)state.obench=ob.dataset.obench;if(ob.dataset.orange){state.orange=ob.dataset.orange;state.oi=null;state.otr=null}if(ob.dataset.ogrp)state.ogrp=ob.dataset.ogrp;render();return}
