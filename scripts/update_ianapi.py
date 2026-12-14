@@ -104,11 +104,15 @@ def main():
                 and now - db[s].get("t", 0) > 86400 / 2]
     todo_old = sorted([s for s in perf if s in db and now - db[s].get("t", 0) > REFRESH_DAYS * 86400],
                       key=lambda s: db[s].get("t", 0))
+    # stocks fetched before profit was recorded (first batch): fetch again on a manual full load
+    todo_nonet = [s for s in perf if s in db and db[s].get("qtr")
+                  and not any(len(r) > 3 and r[3] is not None for r in db[s]["qtr"])] \
+        if os.environ.get("IANAPI_FIRST") else []
     order = []
-    for s in todo_res + todo_new + todo_old:   # fresh results first, then never fetched, then oldest
+    for s in todo_res + todo_new + todo_nonet + todo_old:   # fresh results first, then never fetched, then oldest
         if s not in order:
             order.append(s)
-    order = order[:FIRST_LOAD if todo_new else MAX_PER_RUN]
+    order = order[:FIRST_LOAD if (todo_new or todo_nonet) else MAX_PER_RUN]
     print(f"IndianAPI: {len(todo_new)} never fetched, {len(todo_res)} with new results, "
           f"{len(todo_old)} older than {REFRESH_DAYS} days; fetching {len(order)}")
     ses = requests.Session()
