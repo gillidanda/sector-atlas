@@ -37,6 +37,7 @@ QUOTE_URL = "https://api.dhan.co/v2/marketfeed/quote"
 TOKEN_URL = "https://auth.dhan.co/app/generateAccessToken"
 # Token handed to update_perf.py in the same run; kept outside the repo, never committed
 TOKEN_FILE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_token"
+FAIL_FILE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_login_failed"
 
 
 def log(msg):
@@ -55,13 +56,26 @@ def get_token(client_id):
     pin = os.environ.get("DHAN_PIN", "").strip()
     secret = os.environ.get("DHAN_TOTP_SECRET", "").strip().replace(" ", "")
     if pin and secret:
+        if FAIL_FILE.exists():  # an earlier step of this run was refused: don't spend another login
+            return token or None
         import pyotp
         r = requests.post(TOKEN_URL, params={"dhanClientId": client_id, "pin": pin,
                                              "totp": pyotp.TOTP(secret).now()}, timeout=30)
-        if r.ok and r.json().get("accessToken"):
+        try:
+            j = r.json()
+        except ValueError:
+            j = {}
+        if r.ok and j.get("accessToken"):
             log("Logged in to Dhan with PIN + TOTP.")
-            return r.json()["accessToken"]
-        log(f"Dhan PIN + TOTP login failed (HTTP {r.status_code}).")
+            return j["accessToken"]
+        # Dhan's reason, without anything secret (e.g. the 5-active-tokens limit)
+        why = {k: v for k, v in j.items() if k.lower() not in ("accesstoken", "token", "pin", "totp")} \
+            if isinstance(j, dict) else {}
+        log(f"Dhan PIN + TOTP login failed (HTTP {r.status_code}): {json.dumps(why)[:300]}")
+        try:
+            FAIL_FILE.write_text("1")
+        except OSError:
+            pass
     if token:
         return token
     return None
