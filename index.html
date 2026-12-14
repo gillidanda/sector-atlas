@@ -1227,7 +1227,7 @@ buildNav();buildCaps();fromHash();
     h+='<table><tr><th>Qtr</th><th>EPS</th><th>YoY%</th><th>Sales</th><th>YoY%</th><th>NPM</th><th>OPM</th></tr>';
     F.q.slice(0,7).forEach(r=>{const y=by[yago(r[0])]||[];
       h+='<tr><td>'+ql(r[0])+'</td><td>'+num(r[2],2)+'</td>'+pct(r[2],y[2])+'<td>'+num(r[1],1)+'</td>'+pct(r[1],y[1])+mg(r[3],r[1])+mg(r[4],r[1])+'</tr>'});
-    return h+'</table><div class="qf">₹ crore · Yahoo Finance · YoY shows “—” until the year-ago quarter is known</div>';
+    return h+'</table><div class="qf">₹ crore · Yahoo Finance + IndianAPI · YoY shows “—” until the year-ago quarter is known</div>';
   }
   /* Hover panel: TradingCharts daily chart (wide screens) + the results card */
   const hp=document.getElementById('hp'),hc=document.getElementById('hpChart'),stage=document.getElementById('hpStage');

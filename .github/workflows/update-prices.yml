@@ -55,7 +55,13 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
-      # Quarterly results for the hover card. If Yahoo refuses, prices still get saved.
+      - name: Yearly results, ROE and fund ownership (IndianAPI)
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          INDIANAPI_KEY: ${{ secrets.INDIANAPI_KEY }}
+        run: python scripts/update_ianapi.py
+      # Quarterly results for the hover card (Yahoo + IndianAPI). If Yahoo refuses, prices still get saved.
       - run: python scripts/update_fund.py
         continue-on-error: true
       # Momentum-burst / breakout scan for the Momentum setups page. If it fails, prices still get saved.
@@ -64,13 +70,6 @@ jobs:
       # Next-day watchlist: Stockbee + Qullamaggie rules on every stock. If it fails, prices still get saved.
       - run: python scripts/update_watch.py
         continue-on-error: true
-      - name: Yearly results, ROE and fund ownership (IndianAPI)
-        continue-on-error: true
-        timeout-minutes: 15
-        env:
-          INDIANAPI_KEY: ${{ secrets.INDIANAPI_KEY }}
-        run: python scripts/update_ianapi.py
-
       - name: CAN SLIM screen
         continue-on-error: true
         run: python scripts/update_canslim.py

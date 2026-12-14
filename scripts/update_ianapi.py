@@ -49,7 +49,10 @@ def extract(j):
         if eps is None:
             eps = vals.get("DilutedNormalizedEPS")
         rev = vals.get("TotalRevenue") or vals.get("Revenue")
-        row = [f.get("EndDate"), eps, rev]
+        net = vals.get("NetIncome")
+        if net is None:
+            net = vals.get("NetIncomeAfterTaxes")
+        row = [f.get("EndDate"), eps, rev, net, vals.get("OperatingIncome")]
         if f.get("Type") == "Annual":
             ann.append(row)
         elif f.get("Type") == "Interim":
@@ -95,7 +98,8 @@ def main():
         q = (fund.get(s) or {}).get("q") or []
         return max((r[0] for r in q), default="")
 
-    todo_new = [s for s in perf if s not in db]
+    # TradeLyf stocks (the 1,100 most traded, flag l=1) first, so their cards fill in soonest
+    todo_new = sorted([s for s in perf if s not in db], key=lambda s: perf[s].get("l") != 1)
     todo_res = [s for s in perf if s in db and latest_q(s) > (db[s].get("lq") or "")
                 and now - db[s].get("t", 0) > 3 * 86400]
     todo_old = sorted([s for s in perf if s in db and now - db[s].get("t", 0) > REFRESH_DAYS * 86400],
