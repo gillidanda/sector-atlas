@@ -100,15 +100,16 @@ jobs:
         run: |
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
-          git add perf.js fund.js data/fund.json 2>/dev/null || git add perf.js
-          git add setups.js 2>/dev/null || true
-          git add watch.js 2>/dev/null || true
-          git add indices.js data/nse_index_hist.json data/index_members.json 2>/dev/null || true
-          git add rotation.js orbit.js canslim.js data/ianapi.json earnings.js data/earnings_hist.json index.html data/nse_seen.json data/new_listings.json 2>/dev/null || true
-          git add nse-data 2>/dev/null || true
+          # Add each output on its own, so one missing file can't stop the others from being saved
+          for f in perf.js fund.js data/fund.json setups.js watch.js indices.js data/nse_index_hist.json \
+                   data/index_members.json rotation.js orbit.js canslim.js data/ianapi.json earnings.js \
+                   data/earnings_hist.json index.html data/nse_seen.json data/new_listings.json nse-data; do
+            [ -e "$f" ] && git add "$f"
+          done
           git diff --cached --quiet && exit 0
           git commit -m "Update EOD prices"
           # If you uploaded files while this ran, fetch them first, then push.
+          git stash --include-untracked -q || true   # leftover scratch files must not block the pull
           for i in 1 2 3; do
             git pull --rebase -X theirs origin main && git push && exit 0
             sleep 5
