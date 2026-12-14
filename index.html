@@ -956,11 +956,12 @@ function earningsHTML(){
   const test={best:r=>r.qs>=4&&r.ys>=3,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2}[v];
   let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r));
   const sk=state.ers||'qs';
-  const key={qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eg:r=>r.eg==null?-1e9:r.eg,sg:r=>r.sg==null?-1e9:r.sg,cagr:r=>r.cagr==null?-1e9:r.cagr,since:r=>r.since?-Date.parse(r.since):-1e15}[sk]||(r=>r.qs);
+  const key={qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eg:r=>r.eg==null?-1e9:r.eg,sg:r=>r.sg==null?-1e9:r.sg,cagr:r=>r.cagr==null?-1e9:r.cagr,since:r=>r.since?-Date.parse(r.since):-1e15}[sk]||(sk[0]==='p'?(r=>{const p=P[r.s];return p&&p[sk.slice(1)]!=null?p[sk.slice(1)]:-1e9}):null)||(r=>r.qs);
   rows.sort((a,b)=>key(b)-key(a)||((b.eg||0)-(a.eg||0)));
   COPY.er=rows.map(r=>r.s);
   const tb=(k,l,t)=>'<button type="button" data-erv="'+k+'" aria-pressed="'+(v===k)+'" title="'+t+'">'+l+'</button>';
   const th=(k,l,t)=>'<th title="'+t+'"><button type="button" data-ers="'+k+'" aria-pressed="'+(sk===k)+'">'+l+(sk===k?' ↓':'')+'</button></th>';
+  const g1=x=>'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+x.toFixed(1)+'%</span>';
   const g=x=>x==null?'<span class="sectag">–</span>':'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+Math.round(x)+'%</span>';
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4);
   let h=T+'<p class="lead">Stocks whose earnings and sales keep rising. <b>Quarters</b>: how many of the latest quarters in a row had EPS <i>and</i> sales higher than the same quarter a year earlier. <b>Years</b>: how many of the latest years in a row had yearly EPS <i>and</i> sales higher than the year before. The best list needs 4+ quarters and 3+ years. Rebuilt every evening; results from Yahoo Finance and IndianAPI.</p>'+
@@ -970,13 +971,13 @@ function earningsHTML(){
     th('qs','Quarters','Quarters in a row with EPS and sales both up year on year (8 is the most the data can show)')+th('ys','Years','Years in a row with yearly EPS and sales both up')+
     th('eg','EPS','Latest quarter EPS vs the same quarter a year earlier')+th('sg','Sales','Latest quarter sales vs the same quarter a year earlier')+
     '<th class="tl" title="EPS growth, year on year, for the last 4 quarters (newest first)">EPS, last 4 Q</th>'+th('cagr','3Y EPS','Yearly EPS growth per year over the last 3 years')+
-    '<th title="Price change over 6 months">6M</th>'+th('since','Since','The day this stock first made the best list (kept since this page started)')+'</tr></thead><tbody>';
+    [['tw','Week','This week so far'],['tm','Month','This month so far'],['w','1W','Last 1 week'],['m','1M','Last 1 month'],['q','3M','Last 3 months'],['h','6M','Last 6 months']].map(([k,l,t])=>th('p'+k,l,'Price change: '+t)).join('')+th('since','Since','The day this stock first made the best list (kept since this page started)')+'</tr></thead><tbody>';
   rows.forEach(r=>{const tk=TK[r.s],p=P[r.s];
     h+='<tr><td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+'</td>'+
       '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td>'+
       '<td><b>'+(r.qs>=8?'8+':r.qs)+'</b></td><td><b>'+r.ys+'</b></td><td>'+g(r.eg)+'</td><td>'+g(r.sg)+'</td>'+
       '<td class="tl" style="white-space:nowrap">'+(r.qh||[]).map(q=>'<span title="'+ql(q[0])+': EPS '+(q[1]==null?'n/a':q[1]+'%')+', sales '+(q[2]==null?'n/a':q[2]+'%')+'" style="margin-right:6px">'+g(q[1])+'</span>').join('')+'</td>'+
-      '<td title="'+(r.yh||[]).map(y=>'FY'+y[0]+': EPS '+y[1]).join(' · ')+'">'+g(r.cagr)+'</td><td>'+(p&&p.h!=null?pc(p.h):'–')+'</td><td>'+(r.since?esc(fmtDate(r.since)):'–')+'</td></tr>'});
+      '<td title="'+(r.yh||[]).map(y=>'FY'+y[0]+': EPS '+y[1]).join(' · ')+'">'+g(r.cagr)+'</td>'+['tw','tm','w','m','q','h'].map(k=>'<td>'+(p&&p[k]!=null?g1(p[k]):'–')+'</td>').join('')+'<td style="white-space:nowrap">'+(r.since?esc(ql(r.since).replace('-',' ')).replace(/^/,r.since.slice(8,10)+' '):'–')+'</td></tr>'});
   return h+'</tbody></table></div><section class="perf guide"><h2>How to read this</h2><ul><li>Year on year means each quarter is compared with the same quarter a year earlier, so festive or seasonal quarters don’t give false signals.</li><li>A quarter only counts if EPS and sales both grew. A loss a year earlier doesn’t count, since growth from a loss can’t be measured.</li><li>Hover a stock name for its full results card, and hover the small numbers for each quarter’s sales growth too.</li><li>Rising earnings alone don’t make a buy: check the chart, the market (see CAN SLIM) and the price you pay.</li></ul></section>';
 }
 
