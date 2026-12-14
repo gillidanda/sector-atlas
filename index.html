@@ -943,7 +943,7 @@ function canslimHTML(){
 let ERD=null,erLoading=false;
 function loadER(){
   if(ERD||erLoading)return;erLoading=true;
-  const sc=document.createElement('script');sc.src='earnings.js?d='+new Date().toISOString().slice(0,10);
+  const sc=document.createElement('script');sc.src='earnings.js?d='+new Date().toISOString().slice(0,13);
   sc.onload=()=>{ERD=typeof EARN!=='undefined'?EARN:{err:1};erLoading=false;if(state.page==='earnings')render()};
   sc.onerror=()=>{ERD={err:1};erLoading=false;if(state.page==='earnings')render()};
   document.head.appendChild(sc);
@@ -952,7 +952,7 @@ function earningsHTML(){
   const T='<h1>Earnings</h1>';
   if(!ERD){loadER();return T+'<p class="empty">Loading…</p>'}
   if(ERD.err||!ERD.d)return T+'<p class="empty">The earnings data has not been built yet. It is made with the evening update.</p>';
-  const v=state.erv||'best',P=typeof PERF!=='undefined'?PERF.d:{};
+  const v=state.erv||'all',P=typeof PERF!=='undefined'?PERF.d:{};
   const test={best:r=>r.qs>=4&&r.ys>=3,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2,all:r=>true}[v];
   let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r));
   const sk=state.ers||(v==='all'?'er':'qs'),RT=rateMap(H().main);
@@ -965,7 +965,7 @@ function earningsHTML(){
   const g=x=>x==null?'<span class="sectag">–</span>':'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+Math.round(x)+'%</span>';
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4);
   let h=T+'<p class="lead">Stocks whose earnings and sales keep rising. <b>Quarters</b>: how many of the latest quarters in a row had EPS <i>and</i> sales higher than the same quarter a year earlier. <b>Years</b>: how many of the latest years in a row had yearly EPS <i>and</i> sales higher than the year before. The best list needs 4+ quarters and 3+ years. Rebuilt every evening; results from Yahoo Finance and IndianAPI.</p>'+
-    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('best','Best: 4+ quarters & 3+ years','Earnings and sales up every quarter for a year and every year for 3 years')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+tb('wide','2+ quarters & 2+ years','Wider list')+tb('all','All stocks','Every stock with results, to rank by EPS Rating or any column')+'</div>'+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results, to rank by EPS Rating or any column')+tb('best','Best: 4+ quarters & 3+ years','Earnings and sales up every quarter for a year and every year for 3 years')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+tb('wide','2+ quarters & 2+ years','Wider list')+'</div>'+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
   if(!rows.length)return h+'<p class="empty">No stocks in this list.</p>';
   h+='<div class="tw"><table class="st ixt cst"><thead><tr><th class="tl">Stock</th><th>Price</th>'+th('er','EPS Rating','1–99: earnings strength against all stocks: latest quarter EPS growth, last 4 quarters, 3-year growth and the streaks. 90 = better earnings than 90% of stocks')+th('rt','Rating','1–99: price strength, same as the stock ratings elsewhere (uses the Short / Medium / Long switch)')+
     th('qs','Quarters','Quarters in a row with EPS and sales both up year on year (8 is the most the data can show)')+th('ys','Years','Years in a row with yearly EPS and sales both up')+
