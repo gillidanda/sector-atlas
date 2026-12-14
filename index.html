@@ -247,7 +247,7 @@ const HZ={
   medium:{label:'Medium',main:'m',fast:'m',slow:'q',about:'the last month',tip:'Ranks by 1-month returns. Confirms moves that have lasted.'},
   long:{label:'Long',main:'h',fast:'q',slow:'h',about:'the last 6 months',tip:'Ranks by 6-month returns. The big-picture leaders.'}
 };
-const PAGES=['indices','screener','tradelyf','nextday','setups','canslim','rotation','orbit','watchlist','guide','compare'];
+const PAGES=['indices','screener','tradelyf','nextday','setups','canslim','earnings','rotation','orbit','watchlist','guide','compare'];
 const savedHz=store.get('hz','medium');
 const state={sector:null,caps:new Set(['L','M','S']),q:'',open:new Set(),period:(HZ[savedHz]||HZ.medium).main,sort:'o',subsort:'size',gn:10,
   page:'sectors',hz:HZ[savedHz]?savedHz:'medium',flags:new Set(store.get('flags',[])),
@@ -939,6 +939,47 @@ function canslimHTML(){
   return h;
 }
 
+/* ---------- Earnings (earnings.js, built daily by scripts/update_earnings.py) ---------- */
+let ERD=null,erLoading=false;
+function loadER(){
+  if(ERD||erLoading)return;erLoading=true;
+  const sc=document.createElement('script');sc.src='earnings.js?d='+new Date().toISOString().slice(0,10);
+  sc.onload=()=>{ERD=typeof EARN!=='undefined'?EARN:{err:1};erLoading=false;if(state.page==='earnings')render()};
+  sc.onerror=()=>{ERD={err:1};erLoading=false;if(state.page==='earnings')render()};
+  document.head.appendChild(sc);
+}
+function earningsHTML(){
+  const T='<h1>Earnings</h1>';
+  if(!ERD){loadER();return T+'<p class="empty">Loading…</p>'}
+  if(ERD.err||!ERD.d)return T+'<p class="empty">The earnings data has not been built yet. It is made with the evening update.</p>';
+  const v=state.erv||'best',P=typeof PERF!=='undefined'?PERF.d:{};
+  const test={best:r=>r.qs>=4&&r.ys>=3,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2}[v];
+  let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r));
+  const sk=state.ers||'qs';
+  const key={qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eg:r=>r.eg==null?-1e9:r.eg,sg:r=>r.sg==null?-1e9:r.sg,cagr:r=>r.cagr==null?-1e9:r.cagr,since:r=>r.since?-Date.parse(r.since):-1e15}[sk]||(r=>r.qs);
+  rows.sort((a,b)=>key(b)-key(a)||((b.eg||0)-(a.eg||0)));
+  COPY.er=rows.map(r=>r.s);
+  const tb=(k,l,t)=>'<button type="button" data-erv="'+k+'" aria-pressed="'+(v===k)+'" title="'+t+'">'+l+'</button>';
+  const th=(k,l,t)=>'<th title="'+t+'"><button type="button" data-ers="'+k+'" aria-pressed="'+(sk===k)+'">'+l+(sk===k?' ↓':'')+'</button></th>';
+  const g=x=>x==null?'<span class="sectag">–</span>':'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+Math.round(x)+'%</span>';
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4);
+  let h=T+'<p class="lead">Stocks whose earnings and sales keep rising. <b>Quarters</b>: how many of the latest quarters in a row had EPS <i>and</i> sales higher than the same quarter a year earlier. <b>Years</b>: how many of the latest years in a row had yearly EPS <i>and</i> sales higher than the year before. The best list needs 4+ quarters and 3+ years. Rebuilt every evening; results from Yahoo Finance and IndianAPI.</p>'+
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('best','Best: 4+ quarters & 3+ years','Earnings and sales up every quarter for a year and every year for 3 years')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+tb('wide','2+ quarters & 2+ years','Wider list')+'</div>'+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
+  if(!rows.length)return h+'<p class="empty">No stocks in this list.</p>';
+  h+='<div class="tw"><table class="st ixt cst"><thead><tr><th class="tl">Stock</th><th>Price</th>'+
+    th('qs','Quarters','Quarters in a row with EPS and sales both up year on year (8 is the most the data can show)')+th('ys','Years','Years in a row with yearly EPS and sales both up')+
+    th('eg','EPS','Latest quarter EPS vs the same quarter a year earlier')+th('sg','Sales','Latest quarter sales vs the same quarter a year earlier')+
+    '<th class="tl" title="EPS growth, year on year, for the last 4 quarters (newest first)">EPS, last 4 Q</th>'+th('cagr','3Y EPS','Yearly EPS growth per year over the last 3 years')+
+    '<th title="Price change over 6 months">6M</th>'+th('since','Since','The day this stock first made the best list (kept since this page started)')+'</tr></thead><tbody>';
+  rows.forEach(r=>{const tk=TK[r.s],p=P[r.s];
+    h+='<tr><td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+'</td>'+
+      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td>'+
+      '<td><b>'+(r.qs>=8?'8+':r.qs)+'</b></td><td><b>'+r.ys+'</b></td><td>'+g(r.eg)+'</td><td>'+g(r.sg)+'</td>'+
+      '<td class="tl" style="white-space:nowrap">'+(r.qh||[]).map(q=>'<span title="'+ql(q[0])+': EPS '+(q[1]==null?'n/a':q[1]+'%')+', sales '+(q[2]==null?'n/a':q[2]+'%')+'" style="margin-right:6px">'+g(q[1])+'</span>').join('')+'</td>'+
+      '<td title="'+(r.yh||[]).map(y=>'FY'+y[0]+': EPS '+y[1]).join(' · ')+'">'+g(r.cagr)+'</td><td>'+(p&&p.h!=null?pc(p.h):'–')+'</td><td>'+(r.since?esc(fmtDate(r.since)):'–')+'</td></tr>'});
+  return h+'</tbody></table></div><section class="perf guide"><h2>How to read this</h2><ul><li>Year on year means each quarter is compared with the same quarter a year earlier, so festive or seasonal quarters don’t give false signals.</li><li>A quarter only counts if EPS and sales both grew. A loss a year earlier doesn’t count, since growth from a loss can’t be measured.</li><li>Hover a stock name for its full results card, and hover the small numbers for each quarter’s sales growth too.</li><li>Rising earnings alone don’t make a buy: check the chart, the market (see CAN SLIM) and the price you pay.</li></ul></section>';
+}
+
 function setupsHTML(){
   if(!SU)return '<h1>Momentum setups</h1><p class="empty">No setup data yet. Run the Update prices workflow once, then reload.</p>';
   const sec=(t,id,kind,list,lead)=>'<section class="perf"><h2>'+t+' <span class="sectag">· '+list.length+'</span></h2><p class="lead">'+lead+'</p><div class="tools">'+copyBtn('su'+kind)+'</div>'+suRows(list,kind)+'</section>';
@@ -1005,7 +1046,7 @@ function secTotal(sec){return sec.s.reduce((a,y)=>a+y.x.length,0)}
 
 function buildNav(){
   const nav=$('#nav');nav.innerHTML='';
-  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
+  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
@@ -1075,7 +1116,7 @@ function render(){
   document.querySelectorAll('#hz button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hz===state.hz)));
   const wl=$('#wlc');if(wl)wl.textContent=state.flags.size||'';
   const view=$('#view');
-  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
+  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
   if(pages[state.page]){view.innerHTML=pages[state.page]();return}
   const secs=state.sector?DATA.filter(s=>slug(s.n)===state.sector):DATA;
   const q=state.q;
@@ -1135,6 +1176,8 @@ $('#view').addEventListener('click',e=>{
   const ro=e.target.closest('[data-rot]');if(ro){rotStop();state.rot=ro.dataset.rot;state.rfocus=null;render();return}
   const rm=e.target.closest('[data-rotm]');if(rm){rotStop();state.rotm=rm.dataset.rotm;render();return}
   const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
+  const erb=e.target.closest('[data-erv]');if(erb){state.erv=erb.dataset.erv;render();return}
+  const ers=e.target.closest('[data-ers]');if(ers){state.ers=ers.dataset.ers;render();return}
   const csb=e.target.closest('[data-csv]');if(csb){state.csv=csb.dataset.csv;render();return}
   const ob=e.target.closest('[data-obench],[data-orange],[data-ogrp]');if(ob){orbStop();if(ob.dataset.obench)state.obench=ob.dataset.obench;if(ob.dataset.orange){state.orange=ob.dataset.orange;state.oi=null;state.otr=null}if(ob.dataset.ogrp)state.ogrp=ob.dataset.ogrp;render();return}
   if(e.target.closest('[data-oplay]')){orbPlay();return}
