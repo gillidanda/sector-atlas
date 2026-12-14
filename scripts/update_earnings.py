@@ -91,7 +91,7 @@ def main():
         q = (fund.get(s) or {}).get("q") or []
         qs, qh = quarter_streak(q) if q else (0, [])
         ys, cagr, yh = year_streak((IA.get(s) or {}).get("ann") or [])
-        if qs < 2 and ys < 2:
+        if not q and not yh:
             continue
         rec = {"qs": qs, "ys": ys, "qh": qh[:4], "yh": yh[:4], "er": rating.get(s)}
         if cagr is not None:
