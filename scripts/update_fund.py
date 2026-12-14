@@ -10,6 +10,7 @@ or if Yahoo starts refusing, and the next run carries on where this one stopped.
 Run:  python scripts/update_fund.py
 """
 import json
+import os
 import re
 import sys
 import time
@@ -97,6 +98,8 @@ def main():
         return not f or (date.today() - date.fromisoformat(f)).days >= STALE_DAYS
 
     todo = [t for t in sorted(tickers, key=age) if stale(t)]
+    if os.environ.get("FUND_MERGE_ONLY"):  # second pass: only merge IndianAPI, no Yahoo requests
+        todo = []
     print(f"{len(todo)} stocks to refresh")
 
     start, done, refused, errors = time.time(), 0, 0, 0

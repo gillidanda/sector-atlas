@@ -101,7 +101,7 @@ def main():
     # TradeLyf stocks (the 1,100 most traded, flag l=1) first, so their cards fill in soonest
     todo_new = sorted([s for s in perf if s not in db], key=lambda s: perf[s].get("l") != 1)
     todo_res = [s for s in perf if s in db and latest_q(s) > (db[s].get("lq") or "")
-                and now - db[s].get("t", 0) > 3 * 86400]
+                and now - db[s].get("t", 0) > 86400 / 2]
     todo_old = sorted([s for s in perf if s in db and now - db[s].get("t", 0) > REFRESH_DAYS * 86400],
                       key=lambda s: db[s].get("t", 0))
     order = []

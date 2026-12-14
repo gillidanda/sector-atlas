@@ -55,15 +55,20 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      # Quarterly results for the hover card (Yahoo + IndianAPI). If Yahoo refuses, prices still get saved.
+      - run: python scripts/update_fund.py
+        continue-on-error: true
       - name: Yearly results, ROE and fund ownership (IndianAPI)
         continue-on-error: true
         timeout-minutes: 15
         env:
           INDIANAPI_KEY: ${{ secrets.INDIANAPI_KEY }}
         run: python scripts/update_ianapi.py
-      # Quarterly results for the hover card (Yahoo + IndianAPI). If Yahoo refuses, prices still get saved.
+      # Merge the IndianAPI results just fetched into fund.js (no new Yahoo requests)
       - run: python scripts/update_fund.py
         continue-on-error: true
+        env:
+          FUND_MERGE_ONLY: "1"
       # Best earnings list for the Earnings page
       - run: python scripts/update_earnings.py
         continue-on-error: true
