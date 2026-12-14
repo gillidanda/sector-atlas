@@ -977,11 +977,14 @@ function earningsHTML(){
   const v=state.erv||'all',P=typeof PERF!=='undefined'?PERF.d:{};
   const nck=r=>(r.chk||'').length;
   const test={best:r=>r.qs>=4&&r.ys>=3,ck5:r=>nck(r)>=5,q:r=>r.qs>=4,y:r=>r.ys>=3,wide:r=>r.qs>=2&&r.ys>=2,c33:r=>!!r.c33,all:r=>true}[v];
-  let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r));
+  if(typeof FUND==='undefined')erLoadFund();
+  const FD=typeof FUND!=='undefined'?FUND.d:null,mcap=s=>{const f=FD&&FD[s],p=P[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
+  const mmin=state.ermc||0;
+  let rows=Object.entries(ERD.d).map(([s,r])=>Object.assign({s,mc:mcap(s)},r)).filter(r=>(!TK[r.s]||state.caps.has(TK[r.s].cap))&&test(r)&&(!mmin||(r.mc!=null&&r.mc>=mmin)));
   const sk=state.ers||'er',RT=rateMap(H().main);
   const nz=x=>x==null?-1e9:x;
   const key={er:r=>r.er||0,rt:r=>RT[r.s]||0,ck:r=>nck(r)*100+(r.er||0),qs:r=>r.qs*10+r.ys,ys:r=>r.ys*10+r.qs,eu:r=>(r.eu||0)*100+(r.er||0),su:r=>(r.su||0)*100+(r.er||0),pu:r=>(r.pu||0)*100+(r.er||0),
-    eg:r=>nz(r.eg),sg:r=>nz(r.sg),pg:r=>nz(r.pg),mg:r=>nz(r.mg),roe:r=>nz(r.roe),cagr:r=>nz(r.cagr),scagr:r=>nz(r.scagr),since:r=>r.since?-Date.parse(r.since):-1e15}[sk]
+    eg:r=>nz(r.eg),mc:r=>nz(r.mc),sg:r=>nz(r.sg),pg:r=>nz(r.pg),mg:r=>nz(r.mg),roe:r=>nz(r.roe),cagr:r=>nz(r.cagr),scagr:r=>nz(r.scagr),since:r=>r.since?-Date.parse(r.since):-1e15}[sk]
     ||(sk[0]==='p'?(r=>{const p=P[r.s];return p&&p[sk.slice(1)]!=null?p[sk.slice(1)]:-1e9}):(r=>r.er||0));
   rows.sort((a,b)=>key(b)-key(a)||((b.er||0)-(a.er||0)));
   COPY.er=rows.map(r=>r.s);
@@ -992,10 +995,10 @@ function earningsHTML(){
   const of8=(x,n)=>'<span title="'+(x||0)+' of the last '+(n||0)+' quarters up on a year earlier"'+((x||0)>=7?' style="font-weight:700;color:var(--up)"':'')+'>'+(x||0)+'/'+(n||0)+'</span>';
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   let h=T+'<p class="lead">Fundamentals the way O’Neil and Minervini read them: the last <b>8 quarters</b> of EPS, sales and net profit (each against the same quarter a year earlier), whether growth is speeding up, profit margins, 3-year yearly growth and ROE. The <b>Earnings Rating</b> (1–99) ranks every stock on all of these, with steady growth weighted as much as big jumps. <b>Checks</b> shows which of the 6 rules a stock passes; hover it for details. A green <b>33</b> is Minervini’s Code 33. Click <b>▸</b> on any row to see its 8 quarters. Rebuilt every evening.</p>'+
-    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results')+tb('ck5','5+ checks','Passes at least 5 of the 6 O’Neil / Minervini checks')+tb('best','Rising 4+ quarters & 3+ years','EPS and sales up every quarter for a year and every year for 3 years')+tb('c33','Code 33','EPS, sales and margins speeding up 3 quarters in a row')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+'</div>'+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="List">'+tb('all','All stocks','Every stock with results')+tb('ck5','5+ checks','Passes at least 5 of the 6 O’Neil / Minervini checks')+tb('best','Rising 4+ quarters & 3+ years','EPS and sales up every quarter for a year and every year for 3 years')+tb('c33','Code 33','EPS, sales and margins speeding up 3 quarters in a row')+tb('q','4+ quarters','Quarterly streak only')+tb('y','3+ years','Yearly streak only')+'</div><label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty or 0 for all.">Min MCap ₹ <input id="ermc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(mmin||'')+'" style="width:90px"> cr</label>'+(mmin&&!FD?'<span class="sectag">loading company sizes…</span>':'')+copyBtn('er')+'<span class="sectag">'+rows.length+' stocks</span></div>';
   if(!rows.length)return h+'<p class="empty">No stocks in this list.</p>';
   const shown=rows.slice(0,state.ern||300);
-  h+='<div class="tw"><table class="st ixt cst"><thead><tr><th></th><th class="tl">Stock</th><th>Price</th>'+
+  h+='<div class="tw"><table class="st ixt cst"><thead><tr><th></th><th class="tl">Stock</th><th>Price</th>'+th('mc','MCap ₹cr','Market cap in ₹ crore (shares × latest price)')+
     th('er','Earnings Rating','1–99 against all stocks: 8 quarters of EPS, sales and profit growth, acceleration, margins, 3-year growth, ROE and consistency. 90 = stronger than 90% of stocks')+
     th('rt','Rating','1–99 price strength, as on the rest of the site (Short / Medium / Long switch)')+
     th('ck','Checks','O’Neil / Minervini checks passed, out of 6: C, S, A, R, E, M (hover a row’s value)')+
@@ -1007,14 +1010,14 @@ function earningsHTML(){
   shown.forEach(r=>{const tk=TK[r.s],p=P[r.s],open=state.erq===r.s,ck=r.chk||'';
     h+='<tr><td><button type="button" class="ixm" data-erq="'+esc(r.s)+'" aria-expanded="'+open+'" title="Show the last 8 quarters">'+(open?'▾':'▸')+'</button></td>'+
       '<td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+(r.c33?' <span class="sectag" style="color:var(--up);font-weight:700" title="Minervini Code 33: EPS, sales and margins all speeding up 3 quarters in a row">33</span>':'')+'</td>'+
-      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td><td class="rating">'+(r.er==null?'–':r.er)+'</td><td class="rating">'+(RT[r.s]!=null?RT[r.s]:'–')+'</td>'+
+      '<td>'+(p?'₹'+Math.round(p.p).toLocaleString('en-IN'):'–')+'</td><td>'+(r.mc==null?'–':Math.round(r.mc).toLocaleString('en-IN'))+'</td><td class="rating">'+(r.er==null?'–':r.er)+'</td><td class="rating">'+(RT[r.s]!=null?RT[r.s]:'–')+'</td>'+
       '<td title="'+esc(Object.keys(ERCK).map(k=>(ck.includes(k)?'✓ ':'✗ ')+ERCK[k]).join('\n'))+'" style="white-space:nowrap"><b>'+ck.length+'</b> <span class="sectag">'+(ck||'')+'</span></td>'+
       '<td>'+of8(r.eu,r.n8)+'</td><td>'+of8(r.su,r.n8)+'</td><td>'+of8(r.pu,r.n8)+'</td>'+
       '<td>'+g(r.eg)+'</td><td>'+g(r.sg)+'</td><td>'+g(r.pg)+'</td><td>'+(r.mg==null?'<span class="sectag">–</span>':'<span style="color:'+(r.mg>=0?'var(--up)':'var(--down)')+'">'+(r.mg>0?'+':'')+r.mg.toFixed(1)+'</span>')+'</td>'+
       '<td>'+(r.roe==null?'<span class="sectag">–</span>':Math.round(r.roe)+'%')+'</td><td>'+g(r.cagr)+'</td><td>'+g(r.scagr)+'</td>'+
       '<td>'+(r.qs>=8?'8+':r.qs)+'</td><td>'+r.ys+'</td>'+
       ['tw','tm','w','m','q','h'].map(k=>'<td>'+(p&&p[k]!=null?g1(p[k]):'–')+'</td>').join('')+'</tr>'+
-      (open?'<tr class="ixmem"><td></td><td colspan="25">'+erQuarters(r.s)+'</td></tr>':'');
+      (open?'<tr class="ixmem"><td></td><td colspan="26">'+erQuarters(r.s)+'</td></tr>':'');
   });
   h+='</tbody></table></div>';
   if(rows.length>shown.length)h+='<button type="button" class="more" data-ermore="1">Show more ('+shown.length+' of '+rows.length+' shown)</button>';
@@ -1279,6 +1282,7 @@ function fromHash(){
   render();
 }
 window.addEventListener('hashchange',fromHash);
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='ermc'){state.ermc=Math.max(0,+e.target.value||0);state.ern=300;render()}});
 buildNav();buildCaps();fromHash();
 </script>
 <div id="hp"><div id="hpChart"><div class="bar"><span id="hpName"></span><span><a id="hpOpen" href="#" target="_blank" rel="noopener">Open full chart ↗</a> &nbsp;·&nbsp; <button id="hpOff" type="button">Hide charts</button></span></div><div class="stage" id="hpStage"><div class="ld">Loading chart…</div></div></div><div id="qcard" role="tooltip"></div></div>
