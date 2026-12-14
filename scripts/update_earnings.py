@@ -5,7 +5,9 @@ A stock qualifies when its earnings and sales keep rising:
   Quarters: EPS and sales both up on the same quarter a year earlier, for each of the latest
             quarters in a row (the streak). Year-on-year avoids seasonal swings.
   Years:    yearly EPS and yearly sales both up on the year before, for each of the latest years.
-"Best" = at least 4 quarters and 3 years in a row. The page also lists shorter streaks.
+"Best" = at least 4 quarters and 3 years in a row.
+EPS Rating 1-99 (like IBD's): ranks every stock on latest-quarter EPS growth (30%), average EPS growth
+over the last 4 quarters (20%), 3-year EPS growth per year (30%) and the two streaks (20%). The page also lists shorter streaks.
 The date each stock first made the best list is kept in data/earnings_hist.json.
 
 Data: fund.js (quarters, Yahoo + IndianAPI) and data/ianapi.json (years). Run after update_fund.py.
@@ -73,13 +75,25 @@ def main():
     hist = json.loads(HIST.read_text()) if HIST.exists() else {}
     today = date.today().isoformat()
     out = {}
+    allm = {}
+    for s in perf:
+        q = (fund.get(s) or {}).get("q") or []
+        qs, qh = quarter_streak(q) if q else (0, [])
+        ys, cagr, _ = year_streak((IA.get(s) or {}).get("ann") or [])
+        eg = [x[1] for x in qh[:4] if x[1] is not None]
+        allm[s] = (qh[0][1] if qh and qh[0][1] is not None else None,
+                   sum(eg) / len(eg) if eg else None, cagr, qs + ys)
+    df = pd.DataFrame.from_dict(allm, orient="index", columns=["l", "a", "c", "st"]).astype(float)
+    pct = df.rank(pct=True).fillna(0)
+    comp = 0.3 * pct["l"] + 0.2 * pct["a"] + 0.3 * pct["c"] + 0.2 * pct["st"]
+    rating = (1 + (comp.rank(pct=True, method="first") * 98).round()).clip(1, 99).astype(int).to_dict()
     for s in perf:
         q = (fund.get(s) or {}).get("q") or []
         qs, qh = quarter_streak(q) if q else (0, [])
         ys, cagr, yh = year_streak((IA.get(s) or {}).get("ann") or [])
         if qs < 2 and ys < 2:
             continue
-        rec = {"qs": qs, "ys": ys, "qh": qh[:4], "yh": yh[:4]}
+        rec = {"qs": qs, "ys": ys, "qh": qh[:4], "yh": yh[:4], "er": rating.get(s)}
         if cagr is not None:
             rec["cagr"] = cagr
         if qh:
