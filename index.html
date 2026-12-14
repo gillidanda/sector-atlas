@@ -421,15 +421,18 @@ function gainersHTML(pool){
   const k=state.period;
   let h='<section class="perf" aria-label="Top gainers"><div class="perf-h"><div><div class="perf-t">Top gainers</div>';
   if(PD){const sd=PERF.since&&PERF.since[k];h+='<div class="perf-asof">Close of '+fmtDate(PERF.asOf)+(sd?', change since the close of '+fmtDate(sd)+' (last trading day on or before it)':'')+'. Updated daily after market close.</div>'}
-  h+='</div><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-p="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div></div>';
+  h+='</div><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-p="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div><label class="sectag" style="margin-left:8px" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(state.gmc||'')+'" style="width:90px"> cr</label></div>';
   if(!PD){return h+'<p class="empty">Price data has not been generated yet. Run the update workflow once to create perf.js.</p></section>'}
-  const R=rateMap(H().main);
-  const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
+  const R=rateMap(H().main),gmin=state.gmc||0;
+  if(gmin&&typeof FUND==='undefined')loadFundOnce(()=>render());
+  const FD=typeof FUND!=='undefined'?FUND.d:null,gmc=s=>{const f=FD&&FD[s],p=PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
+  const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
   const rows=all.slice(0,state.gn);
-  if(!rows.length)return h+'<p class="empty">No price data for this selection.</p></section>';
+  if(gmin&&!FD)return h+'<p class="empty">Loading company sizes…</p></section>';
+  if(!rows.length)return h+'<p class="empty">No stocks for this selection.</p></section>';
   h+='<ol class="gl">'+rows.map((t,i)=>{
     const r=PD[t[0]],m=TK[t[0]];
-    return '<li><span class="rk">'+(i+1)+'</span><span>'+flagBtn(t[0])+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(t[0])+'/" target="_blank" rel="noopener">'+esc(t[0])+'</a>'+chartBtn(t[0])+'<span class="ss">'+esc(m.sub)+' · '+CAPN[m.cap]+(R[t[0]]!=null?' · Rating '+R[t[0]]:'')+'</span></span><span class="px">₹'+(r.p/(1+r[k]/100)).toLocaleString('en-IN',{maximumFractionDigits:2})+' → ₹'+r.p.toLocaleString('en-IN')+'</span><span class="rt">'+fmtPct(r[k])+'</span></li>';
+    return '<li><span class="rk">'+(i+1)+'</span><span>'+flagBtn(t[0])+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(t[0])+'/" target="_blank" rel="noopener">'+esc(t[0])+'</a>'+chartBtn(t[0])+'<span class="ss">'+esc(m.sub)+' · '+CAPN[m.cap]+(FD&&gmc(t[0])!=null?' · MCap ₹'+Math.round(gmc(t[0])).toLocaleString('en-IN')+' cr':'')+(R[t[0]]!=null?' · Rating '+R[t[0]]:'')+'</span></span><span class="px">₹'+(r.p/(1+r[k]/100)).toLocaleString('en-IN',{maximumFractionDigits:2})+' → ₹'+r.p.toLocaleString('en-IN')+'</span><span class="rt">'+fmtPct(r[k])+'</span></li>';
   }).join('')+'</ol>'+(all.length>rows.length?'<button type="button" class="more" data-more="1">Show next 10 ('+rows.length+' of '+all.length+' shown)</button>':'')+'</section>';
   return h;
 }
@@ -1292,6 +1295,7 @@ function fromHash(){
 }
 window.addEventListener('hashchange',fromHash);
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ermc'){state.ermc=Math.max(0,+e.target.value||0);state.ern=300;render()}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='gmc'){state.gmc=Math.max(0,+e.target.value||0);state.gn=10;render()}});
 buildNav();buildCaps();fromHash();
 </script>
 <div id="hp"><div id="hpChart"><div class="bar"><span id="hpName"></span><span><a id="hpOpen" href="#" target="_blank" rel="noopener">Open full chart ↗</a> &nbsp;·&nbsp; <button id="hpOff" type="button">Hide charts</button></span></div><div class="stage" id="hpStage"><div class="ld">Loading chart…</div></div></div><div id="qcard" role="tooltip"></div></div>
