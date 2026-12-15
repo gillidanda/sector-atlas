@@ -1047,6 +1047,7 @@ function mhSpark(tr){
     '<polyline fill="none" stroke="#2b8ad6" stroke-width="2" points="'+tr.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/><circle cx="'+W+'" cy="'+Y(last).toFixed(1)+'" r="3" fill="#2b8ad6"/><text x="'+(W-4)+'" y="'+(Y(last)+14).toFixed(1)+'" text-anchor="end" font-size="10" fill="#2b8ad6">'+last+'% now</text></svg>';
 }
 function marketHealthHTML(D){
+  if(!D.m||D.m.b4w==null)return '<section class="perf"><p class="empty" style="margin:0">The market health card is updating. Refresh the page in a few minutes.</p></section>';
   const m=D.m||{},N=m.nifty||{},o=m.odds||{},A=m.allodds||{},cnt={};Object.values(D.d||{}).forEach(x=>cnt[x.st]=(cnt[x.st]||0)+1);
   const L={green:['var(--up)','🟢','Green','Good conditions for breakouts','Breakouts have their best odds. Act on ✅ Buy zone stocks with normal position sizes.'],
     amber:['#b7791f','🟠','Amber','Mixed: be selective','Take only the best setups (tight, high score, strong earnings) and use smaller positions.'],
