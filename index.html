@@ -47,7 +47,7 @@ a{color:inherit}
 .nav .c{font-family:var(--mono);font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
 main{padding:24px clamp(16px,3vw,40px) 64px;max-width:1100px;width:100%}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
-.search{flex:1 1 260px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+.search{flex:1 1 200px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
 .caps{display:flex;gap:6px;flex-wrap:wrap}
 .cap{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:999px;cursor:pointer;font-size:13px}
 .cap[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
@@ -225,6 +225,7 @@ body.railoff .wrap{grid-template-columns:minmax(0,1fr)}body.railoff .rail{displa
       <input class="search" id="q" type="search" placeholder="Search a ticker or a sub-sector, for example HDFCBANK or Cement" aria-label="Search">
       <div class="caps" id="caps" role="group" aria-label="Market cap filter"></div>
       <div class="pt" id="hz" role="group" aria-label="Time frame"><button type="button" data-hz="short">Short</button><button type="button" data-hz="medium">Medium</button><button type="button" data-hz="long">Long</button></div>
+      <button type="button" class="cap" id="mktBtn" title="How healthy is the market today?">📊 Market</button>
       <button type="button" class="cap" id="themeBtn" aria-label="Switch light or dark mode"></button>
     </div>
     <div id="view"></div>
@@ -1036,6 +1037,50 @@ function earningsHTML(){
     '<li>A loss a year earlier can’t give a growth %, so that quarter shows “—” and doesn’t count as up.</li><li>Good earnings don’t make a buy on their own: check the chart, the market (see CAN SLIM) and the price you pay.</li></ul></section>';
 }
 
+/* ---------- Market health card (data from staircase.js) ---------- */
+function mhSpark(tr){
+  if(!tr||tr.length<2)return '';const lo=Math.max(0,Math.min(30,Math.min(...tr)-5)),hi=Math.min(100,Math.max(70,Math.max(...tr)+5));
+  const W=260,Ht=110,X=i=>i/(tr.length-1)*W,Y=v=>Ht-6-(v-lo)/(hi-lo)*(Ht-12);
+  const ln=(v,c,t)=>'<line x1="0" x2="'+W+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+c+'" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="'+(Y(v)-3).toFixed(1)+'" font-size="9" fill="'+c+'">'+t+'</text>';
+  const last=tr[tr.length-1];
+  return '<svg width="'+W+'" height="'+Ht+'" viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="Breadth over the last 3 months" style="display:block;max-width:100%">'+ln(60,'var(--up)','60%: healthy')+ln(40,'var(--down)','40%: weak')+
+    '<polyline fill="none" stroke="#2b8ad6" stroke-width="2" points="'+tr.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/><circle cx="'+W+'" cy="'+Y(last).toFixed(1)+'" r="3" fill="#2b8ad6"/><text x="'+(W-4)+'" y="'+(Y(last)+14).toFixed(1)+'" text-anchor="end" font-size="10" fill="#2b8ad6">'+last+'% now</text></svg>';
+}
+function marketHealthHTML(D){
+  const m=D.m||{},N=m.nifty||{},o=m.odds||{},A=m.allodds||{},cnt={};Object.values(D.d||{}).forEach(x=>cnt[x.st]=(cnt[x.st]||0)+1);
+  const L={green:['var(--up)','🟢','Green','Good conditions for breakouts','Breakouts have their best odds. Act on ✅ Buy zone stocks with normal position sizes.'],
+    amber:['#b7791f','🟠','Amber','Mixed: be selective','Take only the best setups (tight, high score, strong earnings) and use smaller positions.'],
+    red:['var(--down)','🔴','Red','Weak: mostly wait','Most breakouts fail in markets like this. Watch and build your list; buy little or nothing.']}[m.light||'amber'];
+  const dirTxt={rising:'rising',flat:'flat',falling:'falling'}[m.dir]||'flat',arrow={rising:'↗',flat:'→',falling:'↘'}[m.dir]||'→';
+  const yes=v=>v?'above':'below',pc=x=>x==null?'–':(x>0?'+':'')+(+x).toFixed(1)+'%';
+  const narrow=N.a200&&m.breadth<50;
+  const pts=[];
+  pts.push('<b>Index:</b> Nifty 500 is '+yes(N.a21)+' its 21-day, '+yes(N.a50)+' its 50-day and '+yes(N.a200)+' its 200-day average'+(N.fh!=null?', '+Math.abs(N.fh).toFixed(1)+'% below its 52-week high':'')+(N.m!=null?'; '+pc(N.m)+' over 1 month':'')+'.');
+  pts.push('<b>Breadth:</b> '+m.breadth+'% of stocks are above their 200-day average ('+m.b4w+'% four weeks ago, so <b>'+dirTxt+' '+arrow+'</b>), and '+m.above50+'% are above their 50-day average.'+(narrow?' The index looks healthier than the average stock: a few big names are holding it up, which is a <b>narrow</b> market.':''));
+  pts.push('<b>Today:</b> '+m.adv+' stocks rose and '+m.dec+' fell. '+m.highs+' made new 52-week highs and '+m.lows+' new lows (10-day average: '+m.highs10+' highs vs '+m.lows10+' lows'+(m.highs10>m.lows10?', more highs: healthy':m.highs10<m.lows10?', more lows: unhealthy':'')+').');
+  pts.push('<b>Staircase stocks:</b> '+(cnt.buy||0)+' in ✅ Buy zone, '+(cnt.ready||0)+' 🎯 Get ready, '+(cnt.watch||0)+' 👀 Watch, '+(cnt.failed||0)+' ❌ Failed.');
+  const row=(k,lab)=>'<tr'+(k===m.dir?' style="font-weight:700;background:var(--mid-bg)"':'')+'><td class="tl">'+lab+(k===m.dir?' ← now':'')+'</td><td>'+(A[k]||{}).up+'%</td><td>'+(A[k]||{}).down+'%</td><td>'+pc((A[k]||{}).ret)+'</td><td>'+(A[k]||{}).bo+'%</td></tr>';
+  return '<section class="perf" style="border-left:4px solid '+L[0]+'"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between">'+
+    '<div style="flex:1;min-width:280px"><h2 style="margin:0;color:'+L[0]+'">'+L[1]+' Market health: '+L[2]+' · '+L[3]+'</h2><p style="margin:6px 0 8px"><b>What to do:</b> '+L[4]+'</p>'+
+    '<ul style="margin:0;padding-left:18px">'+pts.map(p=>'<li style="margin:3px 0">'+p+'</li>').join('')+'</ul></div>'+
+    '<div style="min-width:260px"><div class="sectag" style="margin-bottom:2px">Breadth, last 3 months (% of stocks above their 200-day average)</div>'+mhSpark(m.trend)+'</div></div>'+
+    '<h3 style="margin:14px 0 6px;font-size:15px">What markets like this meant for staircase stocks (2021–26)</h3><p class="sectag" style="margin:0 0 6px">The direction of breadth over 4 weeks mattered more than its level.</p>'+
+    '<div class="tw"><table class="st ixt" style="width:auto"><thead><tr><th class="tl">Breadth over 4 weeks</th><th title="Resting staircases that broke above their base within 2 months">Broke up</th><th title="Resting staircases that broke below their base first">Broke down</th><th title="Typical 3-month return of resting staircases">3-month return</th><th title="Breakouts that reached +20% before falling 8%">Breakouts hit +20%</th></tr></thead><tbody>'+
+    row('rising','Rising ↗')+row('flat','Flat →')+row('falling','Falling ↘')+'</tbody></table></div>'+
+    '<p class="sectag" style="margin:8px 0 0">Light rules: 🟢 breadth rising (or 70%+ and steady) with the Nifty 500 above its 200-day average · 🔴 breadth falling (unless 70%+), or the Nifty 500 below its 200-day with breadth under 40% · 🟠 everything else. Updated every evening, close of '+esc(fmtDate(D.asOf))+'.</p></section>';
+}
+function mhOpen(){
+  let ov=document.getElementById('mhPop');
+  if(!ov){ov=document.createElement('div');ov.id='mhPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Market health');
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:40px 12px';
+    ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-mhclose]'))ov.remove()});document.body.appendChild(ov)}
+  const fill=()=>{ov.innerHTML='<div style="background:var(--bg);color:var(--fg);max-width:980px;width:100%;border-radius:12px;padding:6px 14px 14px;box-shadow:0 10px 40px rgba(0,0,0,.4)"><div style="text-align:right"><button type="button" class="cap" data-mhclose="1" aria-label="Close">✕ Close</button></div>'+
+    (STD&&!STD.err&&STD.m?marketHealthHTML(STD):'<p class="empty">'+(STD&&STD.err?'Market data is not available yet.':'Loading…')+'</p>')+'</div>'};
+  fill();if(!STD){loadST();const iv=setInterval(()=>{if(STD){clearInterval(iv);if(document.getElementById('mhPop'))fill()}},300)}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.getElementById('mhPop');if(o)o.remove()}});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#mktBtn'))mhOpen()});
+
 /* ---------- Staircase screener (staircase.js, built daily by scripts/update_staircase.py) ---------- */
 let STD=null,stLoading=false;
 function loadST(){
@@ -1065,7 +1110,6 @@ function staircaseHTML(){
   const T='<h1>Staircase</h1>';
   if(!STD){loadST();return T+'<p class="empty">Loading…</p>'}
   if(STD.err||!STD.d)return T+'<p class="empty">The staircase data has not been built yet. It is made with the evening update.</p>';
-  const m=STD.m||{},LC={green:['var(--up)','Green: healthy market','Most stocks are in uptrends. Breakouts have their best odds.'],amber:['#b7791f','Amber: mixed market','Be selective: only the best setups, smaller positions.'],red:['var(--down)','Red: weak market','Most breakouts fail in markets like this (2022 and 2025 were red). Mostly watch, don’t buy.']}[m.light||'amber'];
   const P=typeof PERF!=='undefined'?PERF.d:{};
   if(typeof FUND==='undefined')loadFundOnce(()=>{if(state.page==='staircase')render()});
   const FD=typeof FUND!=='undefined'?FUND.d:null,mcap=s=>{const f=FD&&FD[s],p=P[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
@@ -1081,7 +1125,7 @@ function staircaseHTML(){
   const inr=x=>x==null?'–':'₹'+(x>=100?Math.round(x).toLocaleString('en-IN'):x.toFixed(2));
   const pc1=x=>x==null?'–':'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+x.toFixed(1)+'%</span>';
   let h=T+'<p class="lead">Stocks climbing in a staircase: quick rises separated by flat rests, at least twice, in a strong uptrend near their highs. Each stock gets a status that says what to do, with its breakout level and stop. Rules and odds come from the top winners of every half-year since 2021 and a week-by-week test of 2021–26. Close of '+esc(fmtDate(STD.asOf))+'.</p>'+
-    '<section class="perf" style="border-left:4px solid '+LC[0]+'"><h2 style="margin:0;color:'+LC[0]+'">Market light · '+LC[1]+'</h2><p style="margin:6px 0 0">'+(m.breadth!=null?m.breadth+'% of stocks are above their 200-day average':'')+(m.nifty?'; Nifty 500 is '+(m.nifty.a200?'above':'below')+' its 200-day average':'')+'. '+LC[2]+'</p></section>'+
+    marketHealthHTML(STD)+
     '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="Status">'+['buy','ready','watch','extended','failed','all'].map(tb).join('')+'</div>'+
     '<label class="sectag" title="Show only companies worth at least this much (₹ crore)">Min MCap ₹ <input id="stmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(mmin||'')+'" style="width:90px"> cr</label>'+copyBtn('st')+'</div>';
   if(v!=='all'){const S=STS[v];h+='<p style="margin:4px 0 10px"><b style="color:'+S.c+'">'+S.i+' '+S.n+'</b>: '+S.d+' <b>What to do:</b> '+S.act+' <span class="sectag">'+S.odds+'</span></p>'}
