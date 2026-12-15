@@ -88,6 +88,10 @@ jobs:
         continue-on-error: true
         run: python scripts/update_canslim.py
 
+      - name: Staircase screener
+        continue-on-error: true
+        run: python scripts/update_staircase.py
+
       - name: Build sector orbit (RRG of the NSE indices)
         continue-on-error: true
         env:
@@ -103,7 +107,7 @@ jobs:
           # Add each output on its own, so one missing file can't stop the others from being saved
           for f in perf.js fund.js data/fund.json setups.js watch.js indices.js data/nse_index_hist.json \
                    data/index_members.json rotation.js orbit.js canslim.js data/ianapi.json earnings.js \
-                   data/earnings_hist.json index.html data/nse_seen.json data/new_listings.json nse-data; do
+                   data/earnings_hist.json staircase.js index.html data/nse_seen.json data/new_listings.json nse-data; do
             [ -e "$f" ] && git add "$f"
           done
           git diff --cached --quiet && exit 0

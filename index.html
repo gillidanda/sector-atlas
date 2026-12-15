@@ -245,7 +245,7 @@ const HZ={
   medium:{label:'Medium',main:'m',fast:'m',slow:'q',about:'the last month',tip:'Ranks by 1-month returns. Confirms moves that have lasted.'},
   long:{label:'Long',main:'h',fast:'q',slow:'h',about:'the last 6 months',tip:'Ranks by 6-month returns. The big-picture leaders.'}
 };
-const PAGES=['indices','screener','tradelyf','nextday','setups','canslim','earnings','rotation','orbit','watchlist','guide','compare'];
+const PAGES=['indices','screener','tradelyf','nextday','setups','canslim','earnings','staircase','rotation','orbit','watchlist','guide','compare'];
 const savedHz=store.get('hz','medium');
 const state={sector:null,caps:new Set(['L','M','S']),q:'',open:new Set(),period:(HZ[savedHz]||HZ.medium).main,sort:'o',subsort:'size',gn:10,
   page:'sectors',hz:HZ[savedHz]?savedHz:'medium',flags:new Set(store.get('flags',[])),
@@ -1036,6 +1036,87 @@ function earningsHTML(){
     '<li>A loss a year earlier can’t give a growth %, so that quarter shows “—” and doesn’t count as up.</li><li>Good earnings don’t make a buy on their own: check the chart, the market (see CAN SLIM) and the price you pay.</li></ul></section>';
 }
 
+/* ---------- Staircase screener (staircase.js, built daily by scripts/update_staircase.py) ---------- */
+let STD=null,stLoading=false;
+function loadST(){
+  if(STD||stLoading)return;stLoading=true;
+  const sc=document.createElement('script');sc.src='staircase.js?d='+Math.floor(Date.now()/6e5);
+  sc.onload=()=>{STD=typeof STAIR!=='undefined'?STAIR:{err:1};stLoading=false;if(state.page==='staircase')render()};
+  sc.onerror=()=>{STD={err:1};stLoading=false;if(state.page==='staircase')render()};
+  document.head.appendChild(sc);
+}
+const STS={
+  buy:{i:'✅',n:'Buy zone',c:'var(--up)',d:'Closed above its breakout level in the last few days and is no more than 5% above it.',odds:'Breakouts like this, 2021–26: reached +20% before falling 8% in 34% of cases (all stocks: 27%).',act:'This is the entry, if the market light is green or amber. Use the stop shown.'},
+  ready:{i:'🎯',n:'Get ready',c:'#2b8ad6',d:'Resting 4+ weeks, dip ≤ 15%, very tight in the last 2 weeks and within 5% of the breakout level.',odds:'Tight rests like this, 2021–26: broke up 65% of the time, broke down first 24%.',act:'Set a price alert at the breakout level.'},
+  watch:{i:'👀',n:'Watch',c:'var(--muted)',d:'A staircase stock resting 3+ weeks after its last rise.',odds:'Resting setups, 2021–26: broke up 60% of the time, broke down first 32%.',act:'Keep it on the watchlist; it may be ready in a few weeks.'},
+  extended:{i:'⏳',n:'Extended',c:'#b7791f',d:'More than 5% above its breakout level.',odds:'Buying far above the breakout means a wide stop and a poor risk/reward.',act:'Don’t chase. Wait for the next rest.'},
+  failed:{i:'❌',n:'Failed',c:'var(--down)',d:'Fell back below its breakout level, or closed below the low of its rest.',odds:'The staircase is broken for now.',act:'Avoid; if you own it, this is where the stop was.'}
+};
+function stSpark(x){
+  const sp=x.sp,n=sp.length,W=150,Ht=42,mn=Math.min(...sp,x.lo||Infinity),mx=Math.max(...sp,x.pv||0),X=i=>i/(n-1)*W,Y=v=>Ht-2-(v-mn)/((mx-mn)||1)*(Ht-4);
+  let s='<svg width="'+W+'" height="'+Ht+'" viewBox="0 0 '+W+' '+Ht+'" aria-hidden="true" style="display:block">';
+  (x.ri||[]).forEach(([a,b])=>{const x0=X(Math.max(0,a-1)),x1=X(Math.min(n-1,b));s+='<rect x="'+x0.toFixed(1)+'" y="0" width="'+Math.max(1,x1-x0).toFixed(1)+'" height="'+Ht+'" fill="var(--up)" fill-opacity=".18"/>'});
+  if(x.rs0!=null){const x0=X(Math.max(0,x.rs0-1));s+='<rect x="'+x0.toFixed(1)+'" y="0" width="'+(W-x0).toFixed(1)+'" height="'+Ht+'" fill="#2b8ad6" fill-opacity=".10"/>'}
+  if(x.pv)s+='<line x1="0" x2="'+W+'" y1="'+Y(x.pv).toFixed(1)+'" y2="'+Y(x.pv).toFixed(1)+'" stroke="var(--down)" stroke-dasharray="3 2" stroke-width="1"/>';
+  s+='<polyline fill="none" stroke="var(--fg,currentColor)" stroke-width="1.3" points="'+sp.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/>';
+  return s+'</svg>';
+}
+function staircaseHTML(){
+  const T='<h1>Staircase</h1>';
+  if(!STD){loadST();return T+'<p class="empty">Loading…</p>'}
+  if(STD.err||!STD.d)return T+'<p class="empty">The staircase data has not been built yet. It is made with the evening update.</p>';
+  const m=STD.m||{},LC={green:['var(--up)','Green: healthy market','Most stocks are in uptrends. Breakouts have their best odds.'],amber:['#b7791f','Amber: mixed market','Be selective: only the best setups, smaller positions.'],red:['var(--down)','Red: weak market','Most breakouts fail in markets like this (2022 and 2025 were red). Mostly watch, don’t buy.']}[m.light||'amber'];
+  const P=typeof PERF!=='undefined'?PERF.d:{};
+  if(typeof FUND==='undefined')loadFundOnce(()=>{if(state.page==='staircase')render()});
+  const FD=typeof FUND!=='undefined'?FUND.d:null,mcap=s=>{const f=FD&&FD[s],p=P[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
+  const all=Object.entries(STD.d).map(([s,x])=>Object.assign({s,mc:mcap(s)},x)).filter(r=>!TK[r.s]||state.caps.has(TK[r.s].cap));
+  const mmin=state.stmc||0,cnt={};all.forEach(r=>cnt[r.st]=(cnt[r.st]||0)+1);
+  const v=state.stv||(cnt.buy?'buy':'ready');
+  let rows=all.filter(r=>(v==='all'||r.st===v)&&(!mmin||(r.mc!=null&&r.mc>=mmin)));
+  const sk=state.sts||'score',key={score:r=>r.score,dist:r=>-Math.abs(r.dist),rw:r=>r.rw,depth:r=>-r.depth,steps:r=>r.steps,tv:r=>-r.tv,rt:r=>r.rt||0,er:r=>r.er||0,risk:r=>-(r.risk==null?99:r.risk),mc:r=>r.mc||0}[sk]||(r=>r.score);
+  rows.sort((a,b)=>key(b)-key(a)||b.score-a.score);
+  COPY.st=rows.map(r=>r.s);
+  const tb=k=>'<button type="button" data-stv="'+k+'" aria-pressed="'+(v===k)+'" title="'+esc(k==='all'?'Every staircase stock':STS[k].d)+'">'+(k==='all'?'All':STS[k].i+' '+STS[k].n)+' <span class="sectag">'+(k==='all'?all.length:(cnt[k]||0))+'</span></button>';
+  const th=(k,l,t)=>'<th title="'+t+'"><button type="button" data-sts="'+k+'" aria-pressed="'+(sk===k)+'">'+l+(sk===k?' ↓':'')+'</button></th>';
+  const inr=x=>x==null?'–':'₹'+(x>=100?Math.round(x).toLocaleString('en-IN'):x.toFixed(2));
+  const pc1=x=>x==null?'–':'<span style="color:'+(x>=0?'var(--up)':'var(--down)')+'">'+(x>0?'+':'')+x.toFixed(1)+'%</span>';
+  let h=T+'<p class="lead">Stocks climbing in a staircase: quick rises separated by flat rests, at least twice, in a strong uptrend near their highs. Each stock gets a status that says what to do, with its breakout level and stop. Rules and odds come from the top winners of every half-year since 2021 and a week-by-week test of 2021–26. Close of '+esc(fmtDate(STD.asOf))+'.</p>'+
+    '<section class="perf" style="border-left:4px solid '+LC[0]+'"><h2 style="margin:0;color:'+LC[0]+'">Market light · '+LC[1]+'</h2><p style="margin:6px 0 0">'+(m.breadth!=null?m.breadth+'% of stocks are above their 200-day average':'')+(m.nifty?'; Nifty 500 is '+(m.nifty.a200?'above':'below')+' its 200-day average':'')+'. '+LC[2]+'</p></section>'+
+    '<div class="tools" style="gap:10px;flex-wrap:wrap"><div class="pt" role="group" aria-label="Status">'+['buy','ready','watch','extended','failed','all'].map(tb).join('')+'</div>'+
+    '<label class="sectag" title="Show only companies worth at least this much (₹ crore)">Min MCap ₹ <input id="stmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(mmin||'')+'" style="width:90px"> cr</label>'+copyBtn('st')+'</div>';
+  if(v!=='all'){const S=STS[v];h+='<p style="margin:4px 0 10px"><b style="color:'+S.c+'">'+S.i+' '+S.n+'</b>: '+S.d+' <b>What to do:</b> '+S.act+' <span class="sectag">'+S.odds+'</span></p>'}
+  if(!rows.length)return h+'<p class="empty">No stocks here today.</p>'+stGuide();
+  h+='<div class="tw"><table class="st ixt cst"><thead><tr><th class="tl">Last 12 months</th><th class="tl">Stock</th>'+(v==='all'?'<th class="tl">Status</th>':'')+
+    th('score','Score','Readiness 0–100: how tight it is now (30%), how shallow the rest is (20%), weeks resting (15%), steps (10%), price Rating (15%), Earnings Rating (10%)')+
+    '<th>Price</th>'+th('dist','vs breakout','How far the price is from the breakout level (top of the rest)')+'<th title="Top of the current rest: set your alert here">Breakout level</th>'+
+    th('risk','Stop (risk)','Stop: the rest’s low or 8% below the breakout level, whichever is closer. Risk = how far the price is above it')+
+    th('steps','Steps','Rises in a row, each followed by a proper rest')+th('rw','Wks resting','Weeks since the last rise')+th('depth','Rest dip','How far the price dipped inside the current rest')+
+    th('tv','Swing','Average weekly swing (high−low) over the last 2 weeks. 6% or less = tight')+'<th title="Volume over the last 2 weeks vs the 10 weeks before">Vol</th>'+
+    th('rt','Rating','6-month price strength, 1–99')+th('er','Earn.','Earnings Rating, 1–99')+th('mc','MCap ₹cr','Market cap')+
+    '<th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody>';
+  rows.slice(0,state.stn||200).forEach(r=>{const p=P[r.s],tk=TK[r.s],S=STS[r.st];
+    const tags=(r.tight?' <span class="sectag" style="color:#2b8ad6;font-weight:700" title="Very tight in the last 2 weeks: the calm before the next rise">tight</span>':'')+(r.chop?' <span class="sectag" style="color:var(--down)" title="Choppy: deep rest or 2+ weeks of −8% or worse in the last 6 months">choppy</span>':'')+(r.c33?' <span class="sectag" style="color:var(--up);font-weight:700" title="Minervini Code 33 (Earnings page)">33</span>':'');
+    h+='<tr><td class="tl">'+stSpark(r)+'</td><td class="tl" title="'+(tk?esc(tk.sub+' · '+tk.sec):'')+'">'+flagBtn(r.s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(r.s)+'/" target="_blank" rel="noopener">'+esc(r.s)+'</a>'+chartBtn(r.s)+tags+'</td>'+
+      (v==='all'?'<td class="tl" style="white-space:nowrap;color:'+S.c+'" title="'+esc(S.d)+'">'+S.i+' '+S.n+'</td>':'')+
+      '<td class="rating">'+r.score+'</td><td>'+inr(p?p.p:r.c)+'</td><td>'+pc1(r.dist)+'</td><td><b>'+inr(r.pv)+'</b></td><td>'+inr(r.stop)+(r.risk!=null?' <span class="sectag">'+r.risk+'%</span>':'')+'</td>'+
+      '<td>'+r.steps+'</td><td>'+r.rw+'</td><td>'+r.depth+'%</td><td'+(r.tight?' style="color:#2b8ad6;font-weight:700"':'')+'>'+r.tv+'%</td><td>'+(r.vol==null?'–':r.vol.toFixed(1)+'×')+'</td>'+
+      '<td class="rating">'+(r.rt==null?'–':r.rt)+'</td><td class="rating">'+(r.er==null?'–':r.er)+'</td><td>'+(r.mc==null?'–':Math.round(r.mc).toLocaleString('en-IN'))+'</td>'+
+      ['m','q','h'].map(k=>'<td>'+(p&&p[k]!=null?pc1(p[k]):'–')+'</td>').join('')+'</tr>'});
+  h+='</tbody></table></div>';
+  if(rows.length>(state.stn||200))h+='<button type="button" class="more" data-stmore="1">Show more</button>';
+  return h+stGuide();
+}
+function stGuide(){
+  return '<section class="perf guide"><h2>How to use it</h2><ol>'+
+  '<li><b>Check the market light.</b> Red means most breakouts fail: watch, don’t buy.</li>'+
+  '<li><b>✅ Buy zone</b> first: stocks that just broke out. Buy only within 5% of the breakout level, with the stop shown.</li>'+
+  '<li><b>🎯 Get ready</b> next: set a price alert at each breakout level for the coming days.</li>'+
+  '<li><b>👀 Watch</b> occasionally: these may tighten into Get ready in a few weeks.</li></ol>'+
+  '<p><b>Mini chart:</b> green = rises, blue = the current rest, red dashed line = breakout level. <b>tight</b> = the last 2 weeks were very quiet, which in the 2021–26 test made a breakdown less likely (24% vs 32%). Low volume alone did <i>not</i> help in that test, so it is shown for information only.</p>'+
+  '<p><b>The rules:</b> rises are weeks of +8% or more; rests last 3+ weeks, stay flat and dip no more than 25%; at least 2 rises in a row; up 40%+ in 12 months, within 15% of the high, above a rising 40-week average, never down more than 25% from a high during the climb, and 60%+ of the gain made in the rise weeks. Only stocks trading ₹1 crore a day or more.</p>'+
+  '<p class="sectag">Based on daily prices up to the close shown. Odds come from past years and are not a promise; this is a screen, not investment advice.</p></section>';
+}
+
 function setupsHTML(){
   if(!SU)return '<h1>Momentum setups</h1><p class="empty">No setup data yet. Run the Update prices workflow once, then reload.</p>';
   const sec=(t,id,kind,list,lead)=>'<section class="perf"><h2>'+t+' <span class="sectag">· '+list.length+'</span></h2><p class="lead">'+lead+'</p><div class="tools">'+copyBtn('su'+kind)+'</div>'+suRows(list,kind)+'</section>';
@@ -1102,7 +1183,7 @@ function secTotal(sec){return sec.s.reduce((a,y)=>a+y.x.length,0)}
 
 function buildNav(){
   const nav=$('#nav');nav.innerHTML='';
-  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
+  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['staircase','Staircase'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
@@ -1172,7 +1253,7 @@ function render(){
   document.querySelectorAll('#hz button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hz===state.hz)));
   const wl=$('#wlc');if(wl)wl.textContent=state.flags.size||'';
   const view=$('#view');
-  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
+  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,staircase:staircaseHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
   if(pages[state.page]){view.innerHTML=pages[state.page]();return}
   const secs=state.sector?DATA.filter(s=>slug(s.n)===state.sector):DATA;
   const q=state.q;
@@ -1232,6 +1313,9 @@ $('#view').addEventListener('click',e=>{
   const ro=e.target.closest('[data-rot]');if(ro){rotStop();state.rot=ro.dataset.rot;state.rfocus=null;render();return}
   const rm=e.target.closest('[data-rotm]');if(rm){rotStop();state.rotm=rm.dataset.rotm;render();return}
   const rpl=e.target.closest('[data-rplay]');if(rpl){rotPlay();return}
+  const stb=e.target.closest('[data-stv]');if(stb){state.stv=stb.dataset.stv;state.stn=200;render();return}
+  const sts=e.target.closest('[data-sts]');if(sts){state.sts=sts.dataset.sts;render();return}
+  if(e.target.closest('[data-stmore]')){state.stn=(state.stn||200)+200;render();return}
   const erq=e.target.closest('[data-erq]');if(erq){state.erq=state.erq===erq.dataset.erq?null:erq.dataset.erq;render();return}
   if(e.target.closest('[data-ermore]')){state.ern=(state.ern||300)+300;render();return}
   const erb=e.target.closest('[data-erv]');if(erb){state.erv=erb.dataset.erv;state.ers=erb.dataset.erv==='fund'?'fr':'er';state.ern=300;render();return}
@@ -1293,6 +1377,7 @@ function fromHash(){
 }
 window.addEventListener('hashchange',fromHash);
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ermc'){state.ermc=Math.max(0,+e.target.value||0);state.ern=300;render()}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='stmc'){state.stmc=Math.max(0,+e.target.value||0);render()}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='gmc'){state.gmc=Math.max(0,+e.target.value||0);state.gn=10;render()}});
 buildNav();buildCaps();fromHash();
 </script>
