@@ -1086,7 +1086,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#mk
 let STD=null,stLoading=false;
 function loadST(){
   if(STD||stLoading)return;stLoading=true;
-  const sc=document.createElement('script');sc.src='staircase.js?d='+Math.floor(Date.now()/6e5);
+  const sc=document.createElement('script');sc.src='staircase.js?t='+Date.now();   /* always fresh: small file, no stale copies */
   sc.onload=()=>{STD=typeof STAIR!=='undefined'?STAIR:{err:1};stLoading=false;if(state.page==='staircase')render()};
   sc.onerror=()=>{STD={err:1};stLoading=false;if(state.page==='staircase')render()};
   document.head.appendChild(sc);
