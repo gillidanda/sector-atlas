@@ -105,6 +105,14 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);line-height:1.15;ma
 #gvPop .gvt .rt{margin-left:auto;font-weight:700;font-family:var(--mono);color:var(--up)}#gvPop .gvt a{font-size:13px}
 #gvPop iframe{display:block;width:100%;height:calc(100vh - 150px);min-height:360px;border:0;background:var(--bg)}
 #gvPop .gvf{padding:4px 14px 24px;text-align:center}
+#gvPop .gvdl{font-size:13px;color:var(--muted)}
+#gvPop .gvd{font:inherit;font-size:13px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);color-scheme:light dark}
+#gvPop .gvq:empty{display:none}#gvPop .gvq{padding:0 10px 8px}
+#gvPop .gvqn{margin:0 0 4px;font-size:13px;color:var(--muted)}
+#gvPop .gvqx{border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:0 4px}
+#gvPop .gvqt{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:14px;text-align:center}
+#gvPop .gvqt th{color:var(--muted);font-weight:500;font-size:13px;padding:2px 4px}
+#gvPop .gvqt td{padding:3px 4px;font-weight:600}#gvPop .gvqt .pos{color:var(--up)}#gvPop .gvqt .neg{color:var(--down)}
 .more:hover{background:var(--accent-soft)}
 .gl{list-style:none;margin:0;padding:0}
 .gl li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
@@ -1103,7 +1111,7 @@ const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)
 function gvOpen(){
   let ov=document.getElementById('gvPop');
   if(!ov){ov=document.createElement('div');ov.id='gvPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Top gainers grid view');
-    ov.addEventListener('click',gvClick);document.body.appendChild(ov);document.body.style.overflow='hidden'}
+    ov.addEventListener('click',gvClick);ov.addEventListener('change',e=>{if(e.target.classList.contains('gvd'))gvDate(e.target)});document.body.appendChild(ov);document.body.style.overflow='hidden'}
   gvFill(true);
 }
 function gvClose(){const o=document.getElementById('gvPop');if(!o)return;if(gvObs)gvObs.disconnect();o.remove();document.body.style.overflow=''}
@@ -1122,13 +1130,47 @@ function gvFill(reset){
   for(let i=g.children.length;i<n;i++){
     const s=all[i][0],r=PD[s],m=TK[s];
     const d=document.createElement('article');d.className='gvc';
-    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span><b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+'</span><span class="rt">'+fmtPct(r[k])+'</span><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span><b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+'</span><span class="rt">'+fmtPct(r[k])+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
     g.appendChild(d);gvObs.observe(d);
   }
   ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">No stocks for this selection.</p>':
     all.length>n?'<button type="button" class="more" data-gvmore="1">Show next 10 ('+n+' of '+all.length+' shown)</button>':'<p class="empty">All '+all.length+' stocks shown.</p>';
 }
+/* "On <date>" box: the Week / Month / 1W / 1M / 3M / 6M table as it stood on a past day.
+   Daily closes come from hist/YYYY-MM.json (scripts/update_hist.py); the rules match update_perf.py. */
+const HX={min:null,max:null,mon:{}};
+fetch('hist/index.json?d='+new Date().toISOString().slice(0,10)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+  const f=new Date(j.first+'T00:00:00');f.setMonth(f.getMonth()+6);f.setDate(f.getDate()+7);
+  HX.min=f.toISOString().slice(0,10);HX.max=j.last;HX.months=j.months;
+  document.querySelectorAll('#gvPop .gvd').forEach(x=>{x.min=HX.min;x.max=HX.max})}).catch(()=>{});
+function hxMonth(m){if(!HX.mon[m])HX.mon[m]=fetch('hist/'+m+'.json?d='+(HX.max||'')).then(r=>r.ok?r.json():null).catch(()=>null);return HX.mon[m]}
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function addMonths(d,n){const x=new Date(d.getFullYear(),d.getMonth()+n,1),dim=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(d.getDate(),dim));return x}
+async function hxTable(s,day){
+  const t=new Date(day+'T00:00:00'),from=addMonths(t,-7),ms=[];
+  for(let x=new Date(from.getFullYear(),from.getMonth(),1);x<=t;x.setMonth(x.getMonth()+1))ms.push(ymd(x).slice(0,7));
+  const parts=(await Promise.all(ms.filter(m=>!HX.months||HX.months.includes(m)).map(hxMonth))).filter(Boolean);
+  const ser=[];parts.forEach(p=>{const c=p.c[s];if(c)p.d.forEach((d,i)=>{if(c[i]!=null)ser.push([d,c[i]])})});
+  const upTo=ser.filter(x=>x[0]<=day);if(!upTo.length)return null;
+  const [ld,last]=upTo[upTo.length-1],L=new Date(ld+'T00:00:00');
+  const on=d=>{const k=ymd(d);let v=null;for(const x of upTo){if(x[0]<=k)v=x;else break}return v};
+  const mon=new Date(L);mon.setDate(L.getDate()-((L.getDay()+6)%7)-1);
+  const tg={tw:mon,tm:new Date(L.getFullYear(),L.getMonth(),0),w:new Date(L.getFullYear(),L.getMonth(),L.getDate()-7),m:addMonths(L,-1),q:addMonths(L,-3),h:addMonths(L,-6)};
+  const out={day:ld,close:last};for(const k in tg){const b=on(tg[k]);out[k]=b?(last/b[1]-1)*100:null}
+  return out;
+}
+async function gvDate(inp){
+  const q=inp.closest('.gvc').querySelector('.gvq'),s=inp.dataset.s,day=inp.value;
+  if(!day){q.innerHTML='';return}
+  q.innerHTML='<p class="gvqn">Loading…</p>';
+  const r=await hxTable(s,day);if(inp.value!==day)return;
+  if(!r){q.innerHTML='<p class="gvqn">No prices for '+esc(s)+' on or before that date.</p>';return}
+  const cell=v=>v==null?'<td>–</td>':'<td class="'+(v<0?'neg':'pos')+'">'+(v>0?'+':'')+v.toFixed(1)+'%</td>';
+  q.innerHTML='<p class="gvqn">As of close of '+fmtDate(r.day)+(r.day!==day?' (last trading day on or before '+fmtDate(day)+')':'')+' · ₹'+r.close.toLocaleString('en-IN')+' <button type="button" class="gvqx" aria-label="Clear date">✕</button></p>'+
+    '<table class="gvqt"><thead><tr><th>Week</th><th>Month</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody><tr>'+['tw','tm','w','m','q','h'].map(k=>cell(r[k])).join('')+'</tr></tbody></table>';
+}
 function gvClick(e){
+  const qx=e.target.closest('.gvqx');if(qx){const c=qx.closest('.gvc');c.querySelector('.gvd').value='';c.querySelector('.gvq').innerHTML='';return}
   if(e.target.closest('[data-gvclose]')){gvClose();return}
   if(e.target.closest('[data-gvmore]')){state.gn+=10;render();gvFill(false);return}
   const p=e.target.closest('[data-gvp]');if(p){state.period=p.dataset.gvp;state.gn=10;render();gvFill(true)}
