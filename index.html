@@ -92,6 +92,19 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);line-height:1.15;ma
 .pt button{border:1px solid var(--line);background:none;padding:4px 11px;border-radius:999px;cursor:pointer;font-size:13px}
 .pt button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
 .more{margin-top:10px;border:1px solid var(--line);background:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:13px}
+/* Top gainers grid view pop-up */
+#gvPop{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--ink);overflow:auto}
+#gvPop .gvh{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+#gvPop .gvh b{font-size:17px}
+#gvPop .gvx{margin-left:auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 14px;border-radius:8px;cursor:pointer;font:inherit}
+#gvPop .gvg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 14px}
+@media(max-width:760px){#gvPop .gvg{grid-template-columns:minmax(0,1fr)}}
+#gvPop .gvc{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+#gvPop .gvt{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:7px 10px}
+#gvPop .gvt .rk{color:var(--muted);font-size:13px}#gvPop .gvt .ss{color:var(--muted);font-size:13px}
+#gvPop .gvt .rt{margin-left:auto;font-weight:700;font-family:var(--mono);color:var(--up)}#gvPop .gvt a{font-size:13px}
+#gvPop iframe{display:block;width:100%;height:calc(100vh - 150px);min-height:360px;border:0;background:var(--bg)}
+#gvPop .gvf{padding:4px 14px 24px;text-align:center}
 .more:hover{background:var(--accent-soft)}
 .gl{list-style:none;margin:0;padding:0}
 .gl li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
@@ -420,13 +433,14 @@ function gainersHTML(pool){
   const k=state.period;
   let h='<section class="perf" aria-label="Top gainers"><div class="perf-h"><div><div class="perf-t">Top gainers</div>';
   if(PD){const sd=PERF.since&&PERF.since[k];h+='<div class="perf-asof">Close of '+fmtDate(PERF.asOf)+(sd?', change since the close of '+fmtDate(sd)+' (last trading day on or before it)':'')+'. Updated daily after market close.</div>'}
-  h+='</div><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-p="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div><label class="sectag" style="margin-left:8px" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(state.gmc||'')+'" style="width:90px"> cr</label></div>';
+  h+='</div><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-p="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'<button type="button" data-gvopen="1" title="See this list as charts, 2 per row, in the same order">▦ Grid view</button></div><label class="sectag" style="margin-left:8px" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(state.gmc||'')+'" style="width:90px"> cr</label></div>';
   if(!PD){return h+'<p class="empty">Price data has not been generated yet. Run the update workflow once to create perf.js.</p></section>'}
   const R=rateMap(H().main),gmin=state.gmc||0;
   if(gmin&&typeof FUND==='undefined')loadFundOnce(()=>render());
   const FD=typeof FUND!=='undefined'?FUND.d:null,gmc=s=>{const f=FD&&FD[s],p=PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
   const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
   const rows=all.slice(0,state.gn);
+  GV=gmin&&!FD?null:{k,all};
   if(gmin&&!FD)return h+'<p class="empty">Loading company sizes…</p></section>';
   if(!rows.length)return h+'<p class="empty">No stocks for this selection.</p></section>';
   h+='<ol class="gl">'+rows.map((t,i)=>{
@@ -1080,6 +1094,47 @@ function mhOpen(){
   fill();if(!STD){loadST();const iv=setInterval(()=>{if(STD){clearInterval(iv);if(document.getElementById('mhPop'))fill()}},300)}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.getElementById('mhPop');if(o)o.remove()}});
+
+/* ---------- Top gainers grid view: TradingCharts charts, 2 per row, in the list's own order ----------
+   Shows the same stocks as the list (same period, same Min MCap, same count); "Show next 10" adds to both.
+   A chart loads only when its card is near the screen and is unloaded when far away. */
+var GV=null,gvObs=null;
+const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)+'&interval=1D';
+function gvOpen(){
+  let ov=document.getElementById('gvPop');
+  if(!ov){ov=document.createElement('div');ov.id='gvPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Top gainers grid view');
+    ov.addEventListener('click',gvClick);document.body.appendChild(ov);document.body.style.overflow='hidden'}
+  gvFill(true);
+}
+function gvClose(){const o=document.getElementById('gvPop');if(!o)return;if(gvObs)gvObs.disconnect();o.remove();document.body.style.overflow=''}
+function gvFill(reset){
+  const ov=document.getElementById('gvPop');if(!ov)return;
+  const k=state.period,all=GV&&GV.k===k?GV.all:[],n=Math.min(state.gn,all.length);
+  if(reset||!ov.querySelector('.gvg')){
+    ov.innerHTML='<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
+      (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
+    if(gvObs)gvObs.disconnect();
+    gvObs=new IntersectionObserver(es=>es.forEach(e=>{const f=e.target.querySelector('iframe');if(!f)return;
+      if(e.isIntersecting){if(!f.dataset.on){f.src=gvUrl(f.dataset.s);f.dataset.on='1'}}
+      else if(f.dataset.on){f.src='about:blank';delete f.dataset.on}}),{root:ov,rootMargin:'700px 0px'});
+  }
+  const g=ov.querySelector('.gvg');
+  for(let i=g.children.length;i<n;i++){
+    const s=all[i][0],r=PD[s],m=TK[s];
+    const d=document.createElement('article');d.className='gvc';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span><b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+'</span><span class="rt">'+fmtPct(r[k])+'</span><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    g.appendChild(d);gvObs.observe(d);
+  }
+  ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">No stocks for this selection.</p>':
+    all.length>n?'<button type="button" class="more" data-gvmore="1">Show next 10 ('+n+' of '+all.length+' shown)</button>':'<p class="empty">All '+all.length+' stocks shown.</p>';
+}
+function gvClick(e){
+  if(e.target.closest('[data-gvclose]')){gvClose();return}
+  if(e.target.closest('[data-gvmore]')){state.gn+=10;render();gvFill(false);return}
+  const p=e.target.closest('[data-gvp]');if(p){state.period=p.dataset.gvp;state.gn=10;render();gvFill(true)}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')gvClose()});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-gvopen]'))gvOpen()});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#mktBtn'))mhOpen()});
 
 /* ---------- Staircase screener (staircase.js, built daily by scripts/update_staircase.py) ---------- */
