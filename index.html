@@ -1145,7 +1145,7 @@ function gvFill(reset){
   for(let i=g.children.length;i<n;i++){
     const s=all[i][0],m=TK[s],v=sec?gsVal(s,k):PD[s][k];
     const d=document.createElement('article');d.className='gvc';
-    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span><b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
     g.appendChild(d);gvObs.observe(d);
   }
   ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">'+(sec&&GS.mc&&typeof FUND==='undefined'?'Loading company sizes…':'No stocks for this selection.')+'</p>':
@@ -1185,6 +1185,7 @@ async function gvDate(inp){
     '<table class="gvqt"><thead><tr><th>Week</th><th>Month</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody><tr>'+['tw','tm','w','m','q','h'].map(k=>cell(r[k])).join('')+'</tr></tbody></table>';
 }
 function gvClick(e){
+  const fl=e.target.closest('[data-flag]');if(fl){e.preventDefault();toggleFlag(fl.dataset.flag);return}
   const qx=e.target.closest('.gvqx');if(qx){const c=qx.closest('.gvc');c.querySelector('.gvd').value='';c.querySelector('.gvq').innerHTML='';return}
   if(e.target.closest('[data-gvclose]')){gvClose();return}
   if(e.target.closest('[data-gvmore]')){if(GS.sec){GS.n+=10;gvFill(false)}else{state.gn+=10;render();gvFill(false)}return}
