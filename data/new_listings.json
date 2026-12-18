@@ -8,5 +8,17 @@
   "d": "2026-12-17",
   "ind": "Textiles - Non Apparel",
   "name": "Fiberweb India Ltd"
+ },
+ "ATOMBERG": {
+  "d": "2026-12-18",
+  "ind": null,
+  "name": "Atomberg Technologies",
+  "pending": true
+ },
+ "PRISMOYO": {
+  "d": "2026-12-18",
+  "ind": null,
+  "name": "Oravel Stays",
+  "pending": true
  }
 }
