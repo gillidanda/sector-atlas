@@ -106,6 +106,9 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);line-height:1.15;ma
 #gvPop iframe{display:block;width:100%;height:calc(100vh - 150px);min-height:360px;border:0;background:var(--bg)}
 #gvPop .gvf{padding:4px 14px 24px;text-align:center}
 #gvPop .gvdl{font-size:13px;color:var(--muted)}
+.gvsb{font:inherit;font-size:13px;font-weight:600;margin-left:10px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);cursor:pointer;vertical-align:middle}
+.gvsb[aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--bg)}
+.gvsm{font-family:var(--sans,inherit);font-size:13px;font-weight:400;vertical-align:middle}
 #gvPop .gvd{font:inherit;font-size:13px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);color-scheme:light dark}
 #gvPop .gvq:empty{display:none}#gvPop .gvq{padding:0 10px 8px}
 #gvPop .gvqn{margin:0 0 4px;font-size:13px;color:var(--muted)}
@@ -392,7 +395,7 @@ function sectorTable(){
   const k=state.sort,val=r=>k==='S'?r.S:r.a[k];
   rows.sort((x,y)=>(val(y)==null?-1e9:val(y))-(val(x)==null?-1e9:val(x)));
   const n=state.cmp.size;
-  let h='<section class="perf" aria-label="Sector performance"><div class="perf-h"><div><div class="perf-t">Sector performance</div><div class="perf-asof">Median stock return in each sector. Week and Month are the current week and month so far (Week resets each Monday, Month on the 1st). Overall is the average of 1W, 1M, 3M and 6M. Strength and status use the '+H().label.toLowerCase()+'-term time frame. Click a column to rank by it.</div></div></div><div class="tw"><table class="st"><thead><tr><th>Sector</th><th>Stocks</th>'+
+  let h='<section class="perf" aria-label="Sector performance"><div class="perf-h"><div><div class="perf-t">Sector performance <button type="button" class="gvsb" data-gvstoggle="1" aria-pressed="'+GS.on+'" title="When on, clicking a sector opens all its stocks as charts">▦ Grid view'+(GS.on?': on':'')+'</button> <label class="sectag gvsm" title="Grid view shows only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="smc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>'+(GS.on?' <span class="sectag">Click a sector to see its stocks as charts</span>':'')+'</div><div class="perf-asof">Median stock return in each sector. Week and Month are the current week and month so far (Week resets each Monday, Month on the 1st). Overall is the average of 1W, 1M, 3M and 6M. Strength and status use the '+H().label.toLowerCase()+'-term time frame. Click a column to rank by it.</div></div></div><div class="tw"><table class="st"><thead><tr><th>Sector</th><th>Stocks</th>'+
     '<th><button type="button" data-sort="S" aria-pressed="'+(k==='S')+'">Strength</button>'+tip('strength')+'</th><th>Status'+tip('status')+'</th>'+
     GK.concat('o').map(p=>'<th><button type="button" data-sort="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button></th>').join('')+'</tr></thead><tbody>';
   rows.forEach((r,i)=>{
@@ -1110,16 +1113,28 @@ var GV=null,gvObs=null;
 const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)+'&interval=1D';
 function gvOpen(){
   let ov=document.getElementById('gvPop');
-  if(!ov){ov=document.createElement('div');ov.id='gvPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Top gainers grid view');
-    ov.addEventListener('click',gvClick);ov.addEventListener('change',e=>{if(e.target.classList.contains('gvd'))gvDate(e.target)});document.body.appendChild(ov);document.body.style.overflow='hidden'}
+  if(!ov){ov=document.createElement('div');ov.id='gvPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Grid view');
+    ov.addEventListener('click',gvClick);ov.addEventListener('change',e=>{if(e.target.classList.contains('gvd'))gvDate(e.target);if(e.target.id==='gvsmc'){GS.mc=Math.max(0,+e.target.value||0);GS.n=10;gvFill(true)}});document.body.appendChild(ov);document.body.style.overflow='hidden'}
   gvFill(true);
 }
-function gvClose(){const o=document.getElementById('gvPop');if(!o)return;if(gvObs)gvObs.disconnect();o.remove();document.body.style.overflow=''}
+function gvClose(){GS.sec=null;const o=document.getElementById('gvPop');if(!o)return;if(gvObs)gvObs.disconnect();o.remove();document.body.style.overflow=''}
 function gvFill(reset){
   const ov=document.getElementById('gvPop');if(!ov)return;
-  const k=state.period,all=GV&&GV.k===k?GV.all:[],n=Math.min(state.gn,all.length);
+  const sec=GS.sec?gsSector(GS.sec):null;let k,all,n,headHTML;
+  if(sec){
+    k=GS.k;const FD=typeof FUND!=='undefined'?FUND.d:null;
+    if(GS.mc&&!FD)loadFundOnce(()=>gvFill(true));
+    all=gsStocks(sec).filter(t=>gsVal(t[0],k)!=null&&(!GS.mc||(FD&&(mcOf(t[0])||0)>=GS.mc))).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k));
+    if(GS.mc&&!FD)all=[];
+    n=Math.min(GS.n,all.length);
+    headHTML='<div class="gvh"><b>'+esc(sec.n)+' · '+gsStocks(sec).length+' stocks</b><div class="pt" role="group" aria-label="Rank by">'+GK.concat('o').map(p=>'<button type="button" data-gvk="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button>').join('')+'</div>'+
+      '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>'+
+      '<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
+  }else{
+    k=state.period;all=GV&&GV.k===k?GV.all:[];n=Math.min(state.gn,all.length);headHTML=null;
+  }
   if(reset||!ov.querySelector('.gvg')){
-    ov.innerHTML='<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
+    ov.innerHTML=headHTML||'<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
       (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
     if(gvObs)gvObs.disconnect();
     gvObs=new IntersectionObserver(es=>es.forEach(e=>{const f=e.target.querySelector('iframe');if(!f)return;
@@ -1128,12 +1143,12 @@ function gvFill(reset){
   }
   const g=ov.querySelector('.gvg');
   for(let i=g.children.length;i<n;i++){
-    const s=all[i][0],r=PD[s],m=TK[s];
+    const s=all[i][0],m=TK[s],v=sec?gsVal(s,k):PD[s][k];
     const d=document.createElement('article');d.className='gvc';
-    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span><b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+'</span><span class="rt">'+fmtPct(r[k])+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span><b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
     g.appendChild(d);gvObs.observe(d);
   }
-  ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">No stocks for this selection.</p>':
+  ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">'+(sec&&GS.mc&&typeof FUND==='undefined'?'Loading company sizes…':'No stocks for this selection.')+'</p>':
     all.length>n?'<button type="button" class="more" data-gvmore="1">Show next 10 ('+n+' of '+all.length+' shown)</button>':'<p class="empty">All '+all.length+' stocks shown.</p>';
 }
 /* "On <date>" box: the Week / Month / 1W / 1M / 3M / 6M table as it stood on a past day.
@@ -1172,11 +1187,29 @@ async function gvDate(inp){
 function gvClick(e){
   const qx=e.target.closest('.gvqx');if(qx){const c=qx.closest('.gvc');c.querySelector('.gvd').value='';c.querySelector('.gvq').innerHTML='';return}
   if(e.target.closest('[data-gvclose]')){gvClose();return}
-  if(e.target.closest('[data-gvmore]')){state.gn+=10;render();gvFill(false);return}
+  if(e.target.closest('[data-gvmore]')){if(GS.sec){GS.n+=10;gvFill(false)}else{state.gn+=10;render();gvFill(false)}return}
+  const gk=e.target.closest('[data-gvk]');if(gk){GS.k=gk.dataset.gvk;GS.n=10;gvFill(true);return}
   const p=e.target.closest('[data-gvp]');if(p){state.period=p.dataset.gvp;state.gn=10;render();gvFill(true)}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')gvClose()});
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-gvopen]'))gvOpen()});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-gvopen]')){GS.sec=null;gvOpen()}});
+
+/* Sector performance: with "Grid view" switched on, clicking a sector opens all its stocks as charts
+   (ranked by the column the table is sorted by; Strength sorts them by Overall). Off = the normal sector page. */
+var GS={on:false,sec:null,k:'o',n:10,mc:0};
+const mcOf=s=>{const f=typeof FUND!=='undefined'&&FUND.d[s],p=PD&&PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
+function gsSector(sl){const r=CUR.sec.find(x=>slug(x.sec.n)===sl);return r?r.sec:null}
+function gsStocks(sec){const o=[];sec.s.forEach(y=>y.x.forEach(t=>{if(state.caps.has(t[1]))o.push(t)}));return o}
+function gsVal(s,k){const r=PD&&PD[s];if(!r)return null;if(k!=='o')return r[k];const v=['w','m','q','h'].map(x=>r[x]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+document.addEventListener('click',e=>{
+  const tg=e.target.closest&&e.target.closest('[data-gvstoggle]');
+  if(tg){GS.on=!GS.on;render();return}
+  if(!GS.on)return;
+  const b=e.target.closest&&e.target.closest('section[aria-label="Sector performance"] tbody [data-go]');if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  GS.sec=b.dataset.go;GS.k=state.sort==='S'?'o':state.sort;GS.n=10;gvOpen();
+},true);
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='smc'){GS.mc=Math.max(0,+e.target.value||0)}});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#mktBtn'))mhOpen()});
 
 /* ---------- Staircase screener (staircase.js, built daily by scripts/update_staircase.py) ---------- */
