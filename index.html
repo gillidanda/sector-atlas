@@ -1195,13 +1195,28 @@ async function gvDate(inp){
   q.innerHTML='<p class="gvqn">As of close of '+fmtDate(r.day)+(r.day!==day?' (last trading day on or before '+fmtDate(day)+')':'')+' · ₹'+r.close.toLocaleString('en-IN')+' <button type="button" class="gvqx" aria-label="Clear date">✕</button></p>'+
     '<table class="gvqt"><thead><tr><th>Week</th><th>Month</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody><tr>'+['tw','tm','w','m','q','h'].map(k=>cell(r[k])).join('')+'</tr></tbody></table>';
 }
+/* Compact earnings box for the grid: market cap, then the last 8 quarters of EPS and sales with YoY. */
+function gvEarn(t){
+  const F=(typeof FUND!=='undefined'&&FUND.d[t])||null,P=(typeof PD_ALL!=='undefined'&&PD_ALL&&PD_ALL[t])||null;
+  if(!F)return '<p class="gvqn">No quarterly results available for this stock yet.</p>';
+  const price=P?P.p:null,mc=(F.sh&&price)?F.sh*price/1e7:null;
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const ql=d=>MON[+d.slice(5,7)-1]+'-'+d.slice(2,4),yago=d=>(+d.slice(0,4)-1)+d.slice(4);
+  const by={};F.q.forEach(r=>{by[r[0]]=r});
+  const yoy=(a,b)=>{if(a==null||b==null||b===0)return'<td class="n">—</td>';const p=(a-b)/Math.abs(b)*100;return'<td class="'+(p>=0?'u':'d')+'">'+(p>=0?'':'−')+Math.abs(p).toFixed(0)+'%</td>'};
+  const num=(v,dp)=>v==null?'—':v.toLocaleString('en-IN',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+  let h='<div style="margin-bottom:4px">MCap <b>'+(mc==null?'—':'₹'+(mc>=1000?(mc/1000).toFixed(1)+'K':mc.toFixed(0))+' cr')+'</b></div>';
+  h+='<table><tr><th>Qtr</th><th>EPS</th><th>YoY%</th><th>Sales</th><th>YoY%</th></tr>';
+  F.q.slice(0,8).forEach(r=>{const y=by[yago(r[0])]||[];h+='<tr><td>'+ql(r[0])+'</td><td>'+num(r[2],2)+'</td>'+yoy(r[2],y[2])+'<td>'+num(r[1],1)+'</td>'+yoy(r[1],y[1])+'</tr>'});
+  return h+'</table><div class="qf">₹ crore · Yahoo Finance + IndianAPI</div>';
+}
 function gvClick(e){
   const ge=e.target.closest('[data-gver]');
   if(ge){const c=ge.closest('.gvc');let box=c.querySelector('.gvE');
     if(box){box.remove();ge.textContent='Earnings';ge.setAttribute('aria-expanded','false');return}
-    box=document.createElement('div');box.className='gvE';box.innerHTML='<p class="gvqn">Loading results…</p>';c.appendChild(box);
+    box=document.createElement('div');box.className='gvE';box.innerHTML='<p class="gvqn">Loading results…</p>';c.querySelector('.gvt').after(box);
     ge.textContent='Hide earnings';ge.setAttribute('aria-expanded','true');
-    const sym=ge.dataset.gver;window.qcardLoad(()=>{if(box.isConnected)box.innerHTML=window.qcardHTML(sym)});return}
+    const sym=ge.dataset.gver;window.qcardLoad(()=>{if(box.isConnected)box.innerHTML=gvEarn(sym)});return}
   const fl=e.target.closest('[data-flag]');if(fl){e.preventDefault();toggleFlag(fl.dataset.flag);return}
   const qx=e.target.closest('.gvqx');if(qx){const c=qx.closest('.gvc');c.querySelector('.gvd').value='';c.querySelector('.gvq').innerHTML='';return}
   if(e.target.closest('[data-gvclose]')){gvClose();return}
