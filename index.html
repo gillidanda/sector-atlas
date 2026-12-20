@@ -456,12 +456,12 @@ function gainersHTML(pool){
   const k=state.period;
   let h='<section class="perf" aria-label="Top gainers"><div class="perf-h"><div><div class="perf-t">Top gainers</div>';
   if(PD){const sd=PERF.since&&PERF.since[k];h+='<div class="perf-asof">Close of '+fmtDate(PERF.asOf)+(sd?', change since the close of '+fmtDate(sd)+' (last trading day on or before it)':'')+'. Updated daily after market close.</div>'}
-  h+='</div><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-p="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'<button type="button" data-gvopen="1" title="See this list as charts, 2 per row, in the same order">▦ Grid view</button></div><label class="sectag" style="margin-left:8px" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(state.gmc||'')+'" style="width:90px"> cr</label></div>';
+  h+='</div><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-p="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'<button type="button" data-gvopen="1" title="See this list as charts, 2 per row, in the same order">▦ Grid view</button></div><label class="sectag" style="margin-left:8px" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(state.gmc||'')+'" style="width:90px"> cr</label></div>'+scrBox();
   if(!PD){return h+'<p class="empty">Price data has not been generated yet. Run the update workflow once to create perf.js.</p></section>'}
   const R=rateMap(H().main),gmin=state.gmc||0;
   if(gmin&&typeof FUND==='undefined')loadFundOnce(()=>render());
   const FD=typeof FUND!=='undefined'?FUND.d:null,gmc=s=>{const f=FD&&FD[s],p=PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
-  const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
+  const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&scrOk(t[0],k)&&adrOk(t[0])&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
   const rows=all.slice(0,state.gn);
   GV=gmin&&!FD?null:{k,all};
   if(gmin&&!FD)return h+'<p class="empty">Loading company sizes…</p></section>';
@@ -1126,7 +1126,7 @@ const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)
 function gvOpen(){
   let ov=document.getElementById('gvPop');
   if(!ov){ov=document.createElement('div');ov.id='gvPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Grid view');
-    ov.addEventListener('click',gvClick);ov.addEventListener('change',e=>{if(e.target.classList.contains('gvd'))gvDate(e.target);if(e.target.id==='gvsmc'){GS.mc=Math.max(0,+e.target.value||0);GS.n=10;gvFill(true)}});document.body.appendChild(ov);document.body.style.overflow='hidden'}
+    ov.addEventListener('click',gvClick);ov.addEventListener('change',e=>{if(e.target.classList.contains('gvd'))gvDate(e.target);if(e.target.id==='gvsmc'){GS.mc=Math.max(0,+e.target.value||0);GS.n=10;gvFill(true)}if(e.target.id==='gvrlo'||e.target.id==='gvrhi'){const v=e.target.value.trim()===''?null:+e.target.value;if(e.target.id==='gvrlo')GS.rlo=v;else GS.rhi=v;GS.n=10;gvFill(true)}if(e.target.id==='gvalo'||e.target.id==='gvahi'){const v=e.target.value.trim()===''?null:Math.max(0,+e.target.value);if(e.target.id==='gvalo')GS.alo=v;else GS.ahi=v;GS.n=10;gvFill(true)}});document.body.appendChild(ov);document.body.style.overflow='hidden'}
   gvFill(true);
 }
 function gvClose(){GS.sec=null;const o=document.getElementById('gvPop');if(!o)return;if(gvObs)gvObs.disconnect();o.remove();document.body.style.overflow=''}
@@ -1136,18 +1136,18 @@ function gvFill(reset){
   if(sec){
     k=GS.k;const FD=typeof FUND!=='undefined'?FUND.d:null;
     if(GS.mc&&!FD)loadFundOnce(()=>gvFill(true));
-    all=gsStocks(sec).filter(t=>gsVal(t[0],k)!=null&&(!GS.mc||(FD&&(mcOf(t[0])||0)>=GS.mc))).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k));
+    all=gsStocks(sec).filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&(!GS.mc||(FD&&(mcOf(t[0])||0)>=GS.mc))).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k));
     if(GS.mc&&!FD)all=[];
     n=Math.min(GS.n,all.length);
     headHTML='<div class="gvh"><b>'+esc(sec.n)+' · '+gsStocks(sec).length+' stocks</b><div class="pt" role="group" aria-label="Rank by">'+GK.concat('o').map(p=>'<button type="button" data-gvk="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button>').join('')+'</div>'+
-      '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>'+
+      '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>'+adrBox()+
       '<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
   }else{
-    k=state.period;all=GV&&GV.k===k?GV.all:[];n=Math.min(state.gn,all.length);headHTML=null;
+    k=state.period;all=(GV&&GV.k===k?GV.all:[]).filter(t=>adrOk(t[0])&&retOk(t[0],k));n=Math.min(state.gn,all.length);headHTML=null;
   }
   if(reset||!ov.querySelector('.gvg')){
     ov.innerHTML=headHTML||'<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
-      (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
+      (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+retBox()+adrBox()+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
     if(gvObs)gvObs.disconnect();
     gvObs=new IntersectionObserver(es=>es.forEach(e=>{const f=e.target.querySelector('iframe');if(!f)return;
       if(e.isIntersecting){if(!f.dataset.on){f.src=gvUrl(f.dataset.s);f.dataset.on='1'}}
@@ -1157,7 +1157,7 @@ function gvFill(reset){
   for(let i=g.children.length;i<n;i++){
     const s=all[i][0],m=TK[s],v=sec?gsVal(s,k):PD[s][k];
     const d=document.createElement('article');d.className='gvc';
-    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><button type="button" class="gve" data-gver="'+esc(s)+'" aria-expanded="false">Earnings</button><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(ADR&&ADR[s]!=null?' · ADR '+ADR[s].toFixed(1)+'%':'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><button type="button" class="gve" data-gver="'+esc(s)+'" aria-expanded="false">Earnings</button><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
     g.appendChild(d);gvObs.observe(d);
   }
   ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">'+(sec&&GS.mc&&typeof FUND==='undefined'?'Loading company sizes…':'No stocks for this selection.')+'</p>':
@@ -1230,7 +1230,16 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
 
 /* Sector performance: with "Grid view" switched on, clicking a sector opens all its stocks as charts
    (ranked by the column the table is sorted by; Strength sorts them by Overall). Off = the normal sector page. */
-var GS={on:false,sec:null,k:'o',n:10,mc:0};
+var GS={on:false,sec:null,k:'o',n:10,mc:0,alo:0,ahi:7,rlo:null,rhi:null};
+function retOk(s,k){if(GS.rlo==null&&GS.rhi==null)return true;const r=PD[s]&&PD[s][k];if(r==null)return false;return(GS.rlo==null||r>=GS.rlo)&&(GS.rhi==null||r<=GS.rhi)}
+function retBox(){return '<label class="sectag" title="Return over the period you picked (1W, 1M, 3M or 6M). Leave a box empty for no limit. E.g. Max 30 and Min -10 shows stocks up to 30% and not down more than 10%.">Return % from <input id="gvrlo" type="number" step="any" placeholder="any" value="'+(GS.rlo==null?'':GS.rlo)+'" style="width:58px"> to <input id="gvrhi" type="number" step="any" placeholder="any" value="'+(GS.rhi==null?'':GS.rhi)+'" style="width:58px"> %</label>'}
+var ADR=null;   /* 20-day average daily range in %, from data/adr.json (built nightly) */
+var SCR={max:null,min:null};   /* screener: max gain allowed (%), max fall allowed (%) for the chosen period */
+function scrOk(s,k){if(SCR.max==null&&SCR.min==null)return true;const v=PD[s]&&PD[s][k];if(v==null)return false;return(SCR.max==null||v<=SCR.max)&&(SCR.min==null||v>=-SCR.min)}
+function scrBox(){const v=x=>x==null?'':x;return '<div class="scr" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 2px"><span class="sectag"><b>Screener</b></span><label class="sectag" title="Hide stocks that rose more than this in the chosen period">Gain up to <input id="scmax" type="number" min="0" max="500" step="5" placeholder="any" value="'+v(SCR.max)+'" style="width:64px"> %</label><label class="sectag" title="Hide stocks that fell more than this in the chosen period">Fall no more than <input id="scmin" type="number" min="0" max="100" step="5" placeholder="any" value="'+v(SCR.min)+'" style="width:64px"> %</label>'+adrBox()+'</div>'}
+function adrOk(s){if(!ADR||(GS.alo==null&&GS.ahi==null))return true;const a=ADR&&ADR[s];if(a==null)return false;return(GS.alo==null||a>=GS.alo)&&(GS.ahi==null||a<=GS.ahi)}
+function adrBox(){return '<label class="sectag" title="Average daily range over the last 20 trading days, in % of price. Shows only stocks in this range.">ADR % <input id="gvalo" type="number" min="0" max="50" step="0.5" placeholder="0" value="'+(GS.alo==null?'':GS.alo)+'" style="width:58px"> to <input id="gvahi" type="number" min="0" max="50" step="0.5" placeholder="any" value="'+(GS.ahi==null?'':GS.ahi)+'" style="width:58px"> %</label>'}
+fetch('data/adr.json?d='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(j=>{ADR=j.adr||null;const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true)}).catch(()=>{});
 const mcOf=s=>{const f=typeof FUND!=='undefined'&&FUND.d[s],p=PD&&PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
 function gsSector(sl){if(sl&&sl.startsWith('ix:')){const nm=sl.slice(3),r=(typeof IXD!=='undefined'&&IXD?IXD.g.flatMap(g=>g.x):[]).find(x=>x.n===nm);if(!r||!r.k)return null;return{n:nm,s:[{n:'',x:r.k.filter(t=>TK[t]).map(t=>[t,TK[t].cap])}]}}const r=CUR.sec.find(x=>slug(x.sec.n)===sl);return r?r.sec:null}
 function gsStocks(sec){const o=[];sec.s.forEach(y=>y.x.forEach(t=>{if(state.caps.has(t[1]))o.push(t)}));return o}
@@ -1593,7 +1602,12 @@ function fromHash(){
 window.addEventListener('hashchange',fromHash);
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ermc'){state.ermc=Math.max(0,+e.target.value||0);state.ern=300;render()}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='stmc'){state.stmc=Math.max(0,+e.target.value||0);render()}});
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='gmc'){state.gmc=Math.max(0,+e.target.value||0);state.gn=10;render()}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='gmc'){state.gmc=Math.max(0,+e.target.value||0);state.gn=10;render();return}
+  const id=e.target&&e.target.id,val=()=>e.target.value.trim()===''?null:Math.max(0,+e.target.value);
+  if(id==='scmax'||id==='scmin'||id==='gvalo'||id==='gvahi'){
+    if(id==='scmax')SCR.max=val();if(id==='scmin')SCR.min=val();
+    if(id==='gvalo')GS.alo=val();if(id==='gvahi')GS.ahi=val();
+    state.gn=10;GS.n=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true)}});
 buildNav();buildCaps();fromHash();
 </script>
 <div id="hp"><div id="hpChart"><div class="bar"><span id="hpName"></span><span><a id="hpOpen" href="#" target="_blank" rel="noopener">Open full chart ↗</a> &nbsp;·&nbsp; <button id="hpOff" type="button">Hide charts</button></span></div><div class="stage" id="hpStage"><div class="ld">Loading chart…</div></div></div><div id="qcard" role="tooltip"></div></div>
