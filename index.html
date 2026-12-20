@@ -1613,7 +1613,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='stmc'){state.
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='gmc'){state.gmc=Math.max(0,+e.target.value||0);state.gn=10;render();return}
   const id=e.target&&e.target.id,val=()=>e.target.value.trim()===''?null:Math.max(0,+e.target.value);
   if(id==='scmax'||id==='scmin'||id==='gvalo'||id==='gvahi'){
-    if(id==='scmax')SCR.max=val();if(id==='scmin')SCR.min=val();
+    if(id==='scmax')SCR.max=val();if(id==='scmin')SCR.min=e.target.value.trim()===''?null:Math.abs(+e.target.value);
     if(id==='gvalo')GS.alo=val();if(id==='gvahi')GS.ahi=val();
     state.gn=10;GS.n=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true)}});
 buildNav();buildCaps();fromHash();
