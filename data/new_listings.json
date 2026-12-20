@@ -20,5 +20,12 @@
   "ind": null,
   "name": "Oravel Stays",
   "pending": true
+ },
+ "NSE": {
+  "d": "2026-12-20",
+  "ind": null,
+  "name": "National Stock Exchange of India Limited",
+  "pending": true,
+  "note": "added by hand; no price data yet"
  }
 }
