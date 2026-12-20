@@ -1232,12 +1232,14 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
    (ranked by the column the table is sorted by; Strength sorts them by Overall). Off = the normal sector page. */
 var GS={on:false,sec:null,k:'o',n:10,mc:0};
 const mcOf=s=>{const f=typeof FUND!=='undefined'&&FUND.d[s],p=PD&&PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
-function gsSector(sl){const r=CUR.sec.find(x=>slug(x.sec.n)===sl);return r?r.sec:null}
+function gsSector(sl){if(sl&&sl.startsWith('ix:')){const nm=sl.slice(3),r=(typeof IXD!=='undefined'&&IXD?IXD.g.flatMap(g=>g.x):[]).find(x=>x.n===nm);if(!r||!r.k)return null;return{n:nm,s:[{n:'',x:r.k.filter(t=>TK[t]).map(t=>[t,TK[t].cap])}]}}const r=CUR.sec.find(x=>slug(x.sec.n)===sl);return r?r.sec:null}
 function gsStocks(sec){const o=[];sec.s.forEach(y=>y.x.forEach(t=>{if(state.caps.has(t[1]))o.push(t)}));return o}
 function gsVal(s,k){const r=PD&&PD[s];if(!r)return null;if(k!=='o')return r[k];const v=['w','m','q','h'].map(x=>r[x]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 document.addEventListener('click',e=>{
   const tg=e.target.closest&&e.target.closest('[data-gvstoggle]');
   if(tg){GS.on=!GS.on;render();return}
+  const ib=e.target.closest&&e.target.closest('[data-imem]');
+  if(ib&&GS.on){e.preventDefault();e.stopPropagation();GS.sec='ix:'+ib.dataset.imem;GS.k='o';GS.n=10;gvOpen();return}
   if(!GS.on)return;
   const b=e.target.closest&&e.target.closest('section[aria-label="Sector performance"] tbody [data-go]');if(!b)return;
   e.preventDefault();e.stopPropagation();
@@ -1377,7 +1379,7 @@ function indicesHTML(){
   if(!IXD)return '<h1>Indices</h1><p class="empty">No index data yet. Run the Update prices workflow once, then reload.</p>';
   const all=IXD.g.flatMap(g=>g.x).filter(r=>!r.vix),up=all.filter(r=>r.d>0).length;
   const sec=(IXD.g.find(g=>g.n==='Sectoral')||{x:[]}).x.filter(r=>r.m!=null).slice().sort((a,b)=>b.m-a.m);
-  let h='<h1>Indices</h1><p class="lead">Closing values of '+all.length+' NSE and BSE indices from Dhan, as of '+esc(fmtDate(IXD.asOf))+'. '+up+' of '+all.length+' closed higher on the day.'+(sec.length>2?' Strongest sectors over 1 month: '+sec.slice(0,3).map(r=>esc(r.n.replace('Nifty ',''))+' '+fmtPct(r.m)).join(', ')+'. Weakest: '+sec.slice(-2).reverse().map(r=>esc(r.n.replace('Nifty ',''))+' '+fmtPct(r.m)).join(', ')+'.':'')+' Click a column to sort, or an index name to see its stocks.</p>';
+  let h='<h1>Indices</h1><p class="perf-asof" style="margin:0 0 8px"><button type="button" class="gvsb" data-gvstoggle="1" aria-pressed="'+GS.on+'">▦ Grid view'+(GS.on?': on':'')+'</button> '+(GS.on?'Click an index name to see its stocks as charts, with the Min MCap box and ranking buttons.':'')+'</p><p class="lead">Closing values of '+all.length+' NSE and BSE indices from Dhan, as of '+esc(fmtDate(IXD.asOf))+'. '+up+' of '+all.length+' closed higher on the day.'+(sec.length>2?' Strongest sectors over 1 month: '+sec.slice(0,3).map(r=>esc(r.n.replace('Nifty ',''))+' '+fmtPct(r.m)).join(', ')+'. Weakest: '+sec.slice(-2).reverse().map(r=>esc(r.n.replace('Nifty ',''))+' '+fmtPct(r.m)).join(', ')+'.':'')+' Click a column to sort, or an index name to see its stocks.</p>';
   setTimeout(fixIxm,0);
   IXD.g.forEach(g=>{h+='<section class="perf"><h2>'+esc(g.n)+' <span class="sectag">'+g.x.length+'</span></h2>'+ixTable(g)+'</section>'});
   h+='<p class="perf-asof">Returns are worked out like the stock tables: from the last close on or before each cut-off date. Week and Month are this week and this month so far. Most values come from Dhan. Indices marked NSE (the sectoral indices launched in June 2026, Chemicals, Cement, Housing Finance and Smallcap 500) are not in Dhan, so they come from NSE’s own daily index file; returns longer than their history show as –.</p>';
