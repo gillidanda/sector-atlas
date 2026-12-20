@@ -84,6 +84,7 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);line-height:1.15;ma
 .empty{color:var(--muted);padding:20px 0}
 .note{color:var(--muted);font-size:13px;margin-top:28px;max-width:70ch}
 .sectag{font-size:12px;color:var(--muted);font-family:var(--body)}
+.gbar{display:inline-flex;gap:2px;vertical-align:middle}.gbar i{display:inline-block;width:9px;height:14px;border-radius:2px}.gbar .gp{background:var(--up)}.gbar .gn{background:var(--down)}
 .perf{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:0 0 22px;padding:14px 16px}
 .perf-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .perf-t{font-family:var(--display);font-weight:600;font-size:17px}
@@ -401,17 +402,18 @@ async function doCopy(key){
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true},3500)}
 
 /* ---------- Overview sections ---------- */
+function greenBar(r){const v=['tw','tm','w','m','q','h','o'].map(x=>r.a[x]);const tag=r.gc===r.gn?'All green':r.gc*2>=r.gn?'Mostly green':r.gc===0?'All red':r.gc*2<r.gn?'Mostly red':'Mixed';return '<span class="gbar" title="'+tag+'">'+v.map(x=>'<i class="'+(x!=null&&x>0?'gp':'gn')+'"></i>').join('')+'</span> <span class="'+(r.gc*2>=r.gn?'pos':'neg')+'">'+r.gc+'/'+r.gn+'</span>'}
 function sectorTable(){
   const rows=CUR.sec.slice();if(!rows.length)return '';
-  const k=state.sort,val=r=>k==='S'?r.S:r.a[k];
+  const k=state.sort;rows.forEach(r=>{const g=['tw','tm','w','m','q','h','o'].map(x=>r.a[x]).filter(x=>x!=null);r.gn=g.length;r.gc=g.filter(x=>x>0).length;r.gs=r.gc*1000+(r.a.o!=null?r.a.o:0)});const val=r=>k==='S'?r.S:k==='gs'?r.gs:r.a[k];
   rows.sort((x,y)=>(val(y)==null?-1e9:val(y))-(val(x)==null?-1e9:val(x)));
   const n=state.cmp.size;
   let h='<section class="perf" aria-label="Sector performance"><div class="perf-h"><div><div class="perf-t">Sector performance <button type="button" class="gvsb" data-gvstoggle="1" aria-pressed="'+GS.on+'" title="When on, clicking a sector opens all its stocks as charts">▦ Grid view'+(GS.on?': on':'')+'</button> <label class="sectag gvsm" title="Grid view shows only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="smc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>'+(GS.on?' <span class="sectag">Click a sector to see its stocks as charts</span>':'')+'</div><div class="perf-asof">Median stock return in each sector. Week and Month are the current week and month so far (Week resets each Monday, Month on the 1st). Overall is the average of 1W, 1M, 3M and 6M. Strength and status use the '+H().label.toLowerCase()+'-term time frame. Click a column to rank by it.</div></div></div><div class="tw"><table class="st"><thead><tr><th>Sector</th><th>Stocks</th>'+
-    '<th><button type="button" data-sort="S" aria-pressed="'+(k==='S')+'">Strength</button>'+tip('strength')+'</th><th>Status'+tip('status')+'</th>'+
+    '<th><button type="button" data-sort="S" aria-pressed="'+(k==='S')+'">Strength</button>'+tip('strength')+'</th><th>Status'+tip('status')+'</th><th title="How many of 1W, 1M, 3M, 6M, Week, Month and Overall are positive (7 = all green). Sorts most green first."><button type="button" data-sort="gs" aria-pressed="'+(k==='gs')+'">Green</button></th>'+
     GK.concat('o').map(p=>'<th><button type="button" data-sort="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button></th>').join('')+'</tr></thead><tbody>';
   rows.forEach((r,i)=>{
     const sl=slug(r.sec.n);
-    h+='<tr><td><input type="checkbox" data-cmp="'+sl+'" aria-label="Select '+esc(r.sec.n)+' to compare"'+(state.cmp.has(sl)?' checked':'')+'> <span class="rk">'+(i+1)+'</span><button type="button" data-go="'+sl+'">'+esc(r.sec.n)+'</button></td><td>'+r.a.n+'</td><td>'+sbar(r.S)+'</td><td>'+qbadge(r.quad)+'</td>'+
+    h+='<tr><td><input type="checkbox" data-cmp="'+sl+'" aria-label="Select '+esc(r.sec.n)+' to compare"'+(state.cmp.has(sl)?' checked':'')+'> <span class="rk">'+(i+1)+'</span><button type="button" data-go="'+sl+'">'+esc(r.sec.n)+'</button></td><td>'+r.a.n+'</td><td>'+sbar(r.S)+'</td><td>'+qbadge(r.quad)+'</td><td>'+greenBar(r)+'</td>'+
       GK.map(p=>'<td>'+pc(r.a[p])+'</td>').join('')+'<td class="ov">'+pc(r.a.o)+'</td></tr>';
   });
   h+='</tbody></table></div><div class="selbar">'+(n?'<span><b>'+n+'</b> selected</span><button type="button" class="btn2" data-compare="1"'+(n<2?' disabled':'')+'>Compare side by side</button><button type="button" class="btn2" data-cmpclear="1">Clear</button>':'<span>Tick 2 to 6 sectors to compare them side by side.</span>')+'</div></section>';
