@@ -222,18 +222,29 @@ details.rules{margin:6px 0 0}details.rules summary{cursor:pointer;font-weight:50
 #hpChart iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#131722}
 #hpChart .ld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9598a1}
 #qcard .qon{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0;margin-left:6px}
+.gvE .qon{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0;margin-left:6px}
 #qcard .qh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+.gvE .qh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
 #qcard .qh b{font-size:14px}
+.gvE .qh b{font-size:14px}
 #qcard .qs{color:var(--muted);font-size:11px;text-align:right}
+.gvE .qs{color:var(--muted);font-size:11px;text-align:right}
 #qcard table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.gvE table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 #qcard th,#qcard td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+.gvE th,#qcard td{padding:3px 4px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
 #qcard th{color:var(--muted);font-weight:600;border-top:0}
+.gvE th{color:var(--muted);font-weight:600;border-top:0}
 #qcard th:first-child,#qcard td:first-child{text-align:left}
+.gvE th:first-child,#qcard td:first-child{text-align:left}
 #qcard .u{color:var(--up)}#qcard .d{color:var(--down)}#qcard .n{color:var(--muted)}
+.gvE .u{color:var(--up)}#qcard .d{color:var(--down)}#qcard .n{color:var(--muted)}
 #qcard .qf{color:var(--muted);font-size:10.5px;margin-top:6px}
+.gvE .qf{color:var(--muted);font-size:10.5px;margin-top:6px}
 body.railoff .wrap{grid-template-columns:minmax(0,1fr)}body.railoff .rail{display:none}body.railoff main{max-width:1400px}
 .cst .ixd{font-size:15px;font-weight:700}.cst td,.cst th{padding-left:6px;padding-right:6px}.cst td.tl{white-space:nowrap}
 #qcard table.qp{margin:2px 0 8px}#qcard table.qp th,#qcard table.qp td{text-align:center}
+.gvE table.qp{margin:2px 0 8px}#qcard table.qp th,#qcard table.qp td{text-align:center}
 </style>
 </head>
 <body>
@@ -1145,7 +1156,7 @@ function gvFill(reset){
   for(let i=g.children.length;i<n;i++){
     const s=all[i][0],m=TK[s],v=sec?gsVal(s,k):PD[s][k];
     const d=document.createElement('article');d.className='gvc';
-    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+'</span><span class="rt">'+(sec?PSH[k]+' ':'')+fmtPct(v)+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><button type="button" class="gve" data-gver="'+esc(s)+'" aria-expanded="false">Earnings</button><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
     g.appendChild(d);gvObs.observe(d);
   }
   ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">'+(sec&&GS.mc&&typeof FUND==='undefined'?'Loading company sizes…':'No stocks for this selection.')+'</p>':
@@ -1185,6 +1196,12 @@ async function gvDate(inp){
     '<table class="gvqt"><thead><tr><th>Week</th><th>Month</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody><tr>'+['tw','tm','w','m','q','h'].map(k=>cell(r[k])).join('')+'</tr></tbody></table>';
 }
 function gvClick(e){
+  const ge=e.target.closest('[data-gver]');
+  if(ge){const c=ge.closest('.gvc');let box=c.querySelector('.gvE');
+    if(box){box.remove();ge.textContent='Earnings';ge.setAttribute('aria-expanded','false');return}
+    box=document.createElement('div');box.className='gvE';box.innerHTML='<p class="gvqn">Loading results…</p>';c.appendChild(box);
+    ge.textContent='Hide earnings';ge.setAttribute('aria-expanded','true');
+    const sym=ge.dataset.gver;window.qcardLoad(()=>{if(box.isConnected)box.innerHTML=window.qcardHTML(sym)});return}
   const fl=e.target.closest('[data-flag]');if(fl){e.preventDefault();toggleFlag(fl.dataset.flag);return}
   const qx=e.target.closest('.gvqx');if(qx){const c=qx.closest('.gvc');c.querySelector('.gvd').value='';c.querySelector('.gvq').innerHTML='';return}
   if(e.target.closest('[data-gvclose]')){gvClose();return}
@@ -1595,6 +1612,7 @@ buildNav();buildCaps();fromHash();
       h+='<tr><td>'+ql(r[0])+'</td><td>'+num(r[2],2)+'</td>'+pct(r[2],y[2])+'<td>'+num(r[1],1)+'</td>'+pct(r[1],y[1])+mg(r[3],r[1])+mg(r[4],r[1])+'</tr>'});
     return h+'</table><div class="qf">₹ crore · Yahoo Finance + IndianAPI · YoY shows “—” until the year-ago quarter is known</div>';
   }
+  window.qcardHTML=html;window.qcardLoad=load;
   /* Hover panel: TradingCharts daily chart (wide screens) + the results card */
   const hp=document.getElementById('hp'),hc=document.getElementById('hpChart'),stage=document.getElementById('hpStage');
   const frames=new Map();let showT=null,inside=false;
