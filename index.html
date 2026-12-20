@@ -1230,7 +1230,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
 
 /* Sector performance: with "Grid view" switched on, clicking a sector opens all its stocks as charts
    (ranked by the column the table is sorted by; Strength sorts them by Overall). Off = the normal sector page. */
-var GS={on:false,sec:null,k:'o',n:10,mc:0,alo:0,ahi:7,rlo:null,rhi:null};
+var GS={on:false,sec:null,k:'o',n:10,mc:0,alo:0,ahi:null,rlo:null,rhi:null};
 function retOk(s,k){if(GS.rlo==null&&GS.rhi==null)return true;const r=PD[s]&&PD[s][k];if(r==null)return false;return(GS.rlo==null||r>=GS.rlo)&&(GS.rhi==null||r<=GS.rhi)}
 function retBox(){return '<label class="sectag" title="Return over the period you picked (1W, 1M, 3M or 6M). Leave a box empty for no limit. E.g. Max 30 and Min -10 shows stocks up to 30% and not down more than 10%.">Return % from <input id="gvrlo" type="number" step="any" placeholder="any" value="'+(GS.rlo==null?'':GS.rlo)+'" style="width:58px"> to <input id="gvrhi" type="number" step="any" placeholder="any" value="'+(GS.rhi==null?'':GS.rhi)+'" style="width:58px"> %</label>'}
 var ADR=null;   /* 20-day average daily range in %, from data/adr.json (built nightly) */
