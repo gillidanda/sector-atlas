@@ -412,7 +412,7 @@ function sectorTable(){
     GK.concat('o').map(p=>'<th><button type="button" data-sort="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button></th>').join('')+'</tr></thead><tbody>';
   rows.forEach((r,i)=>{
     const sl=slug(r.sec.n);
-    h+='<tr><td><input type="checkbox" data-cmp="'+sl+'" aria-label="Select '+esc(r.sec.n)+' to compare"'+(state.cmp.has(sl)?' checked':'')+'> <span class="rk">'+(i+1)+'</span><button type="button" data-go="'+sl+'">'+esc(r.sec.n)+'</button></td><td>'+r.a.n+'</td><td>'+sbar(r.S)+'</td><td>'+qbadge(r.quad)+'</td>'+
+    h+='<tr><td><input type="checkbox" data-cmp="'+sl+'" aria-label="Select '+esc(r.sec.n)+' to compare"'+(state.cmp.has(sl)?' checked':'')+'> <span class="rk">'+(i+1)+'</span><button type="button" data-go="'+sl+'">'+esc(r.sec.n)+'</button></td><td>'+r.a.n+'</td><td>'+sbar(r.S)+'</td><td>'+qbadge(r.quad)+'</td><td>'+greenBar(r)+'</td>'+
       GK.map(p=>'<td>'+pc(r.a[p])+'</td>').join('')+'<td class="ov">'+pc(r.a.o)+'</td></tr>';
   });
   h+='</tbody></table></div><div class="selbar">'+(n?'<span><b>'+n+'</b> selected</span><button type="button" class="btn2" data-compare="1"'+(n<2?' disabled':'')+'>Compare side by side</button><button type="button" class="btn2" data-cmpclear="1">Clear</button>':'<span>Tick 2 to 6 sectors to compare them side by side.</span>')+'</div></section>';
