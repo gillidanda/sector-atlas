@@ -1224,7 +1224,7 @@ async function hxSnap(s,day,r){
   const pass=[...EMA_DAILY.map(t=>t[2](dd[0],dd.slice(1))?t[1]+' (daily)':null),...EMA_WEEKLY.map(t=>t[2](ww[0],ww.slice(1))?t[1].replace(' wk','')+' (weekly)':null)].filter(Boolean);
   const PN={tw:'This week',tm:'This month',w:'1 Week',m:'1 Month',q:'3 Months',h:'6 Months'},pk=state.period,pr=r?r[pk]:null;
   const rw=(a,b)=>'<tr><td>'+a+'</td><td><b>'+b+'</b></td></tr>';
-  return '<div class="gvsn"><p class="gvqn"><b>Your filter boxes for this day</b></p>'+
+  return '<div class="gvsn"><p class="gvqn"><b>Your screener settings for this day</b></p>'+
     '<table class="gvqt"><tbody>'+
     rw('Gain up to % ('+PN[pk]+')',pr==null?'–':Math.max(0,pr).toFixed(1)+'%')+
     rw('Fall no more than % ('+PN[pk]+')',pr==null?'–':Math.max(0,-pr).toFixed(1)+'%')+
@@ -1232,8 +1232,8 @@ async function hxSnap(s,day,r){
     rw('Float % not more than (type)',flo==='–'?'no data':flo.replace('%',''))+
     rw('ADR %',adr==null?'shows after nightly update':adr.toFixed(1)+'%')+
     '</tbody></table>'+
-    '<p class="gvqn" style="margin-top:8px"><b>EMA boxes that would have been ticked</b></p>'+
-    (pass.length?'<ul style="margin:4px 0 0 18px;padding:0">'+pass.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="gvqn">none</p>')+'</div>';
+    '<p class="gvqn" style="margin-top:6px"><b>EMA boxes ticked that day</b></p>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:4px">'+(pass.length?pass.map(x=>'<span class="sectag">'+x+'</span>').join(''):'<span class="sectag">none</span>')+'</div></div>';
 }
 /* Compact earnings box for the grid: market cap, then the last 8 quarters of EPS and sales with YoY. */
 function gvEarn(t){
