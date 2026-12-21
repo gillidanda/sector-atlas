@@ -1195,6 +1195,40 @@ async function gvDate(inp){
   const cell=v=>v==null?'<td>–</td>':'<td class="'+(v<0?'neg':'pos')+'">'+(v>0?'+':'')+v.toFixed(1)+'%</td>';
   q.innerHTML='<p class="gvqn">As of close of '+fmtDate(r.day)+(r.day!==day?' (last trading day on or before '+fmtDate(day)+')':'')+' · ₹'+r.close.toLocaleString('en-IN')+' <button type="button" class="gvqx" aria-label="Clear date">✕</button></p>'+
     '<table class="gvqt"><thead><tr><th>Week</th><th>Month</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody><tr>'+['tw','tm','w','m','q','h'].map(k=>cell(r[k])).join('')+'</tr></tbody></table>';
+  const sn=await hxSnap(s,day);if(inp.value===day){q.querySelectorAll('.gvsn').forEach(x=>x.remove());if(sn)q.insertAdjacentHTML('beforeend','<div class="gvsn">'+sn+'</div>')}
+}
+/* Screener values for one stock on a past day: EMAs, 52-week-high distance, float (latest filing on or before the day), ADR. */
+function hxSeries(s,day){const t=new Date(day+'T00:00:00');return (async()=>{const from=addMonths(t,-18),ms=[];
+  for(let x=new Date(from.getFullYear(),from.getMonth(),1);x<=t;x.setMonth(x.getMonth()+1))ms.push(ymd(x).slice(0,7));
+  const parts=(await Promise.all(ms.filter(m=>!HX.months||HX.months.includes(m)).map(hxMonth))).filter(Boolean);
+  const ser=[];parts.forEach(p=>{const c=p.c[s];if(c)p.d.forEach((d,i)=>{if(c[i]!=null)ser.push([d,c[i]])})});
+  ser.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);return ser.filter(x=>x[0]<=day)})()}
+function emaLast(v,n){if(v.length<n)return null;let e=v.slice(0,n).reduce((a,b)=>a+b,0)/n;const k=2/(n+1);for(let i=n;i<v.length;i++)e=v[i]*k+e*(1-k);return e}
+function weeklyCloses(ser){const m=new Map();for(const [d,c] of ser){const x=new Date(d+'T00:00:00');const mon=new Date(x);mon.setDate(x.getDate()-((x.getDay()+6)%7));m.set(ymd(mon),c)}return [...m.values()]}
+function lazyJSON(url){return fetch(url+'?d='+new Date().toISOString().slice(0,10)).then(r=>r.ok?r.json():null).catch(()=>null)}
+let IAPp=null,ADRHp=null;
+function getIA(){return IAPp||(IAPp=lazyJSON('data/ianapi.json').then(j=>j?(j.d||j):null))}
+function getADRH(){return ADRHp||(ADRHp=lazyJSON('data/adr_hist.json'))}
+async function hxSnap(s,day){
+  const ser=await hxSeries(s,day);if(!ser.length)return '';
+  const cl=ser.map(x=>x[1]),c=cl[cl.length-1];
+  const e=[10,20,50,100,200].map(n=>emaLast(cl,n));
+  const wc=weeklyCloses(ser),w=[9,20,50].map(n=>emaLast(wc,n));
+  const hi=Math.max(...cl.slice(-252)),dist=(c/hi-1)*100;
+  const IA=await getIA();
+  const pro=((IA&&IA[s]&&IA[s].sh&&IA[s].sh.pro)||[]).filter(p=>p[0]<=day&&p[1]!=null);
+  const flo=pro.length?(100-pro[pro.length-1][1]).toFixed(1)+'%':'–';
+  const AH=await getADRH();let adr=null;
+  if(AH&&AH.adr&&AH.adr[s])AH.dates.forEach((d,i)=>{if(d<=day&&AH.adr[s][i]!=null)adr=AH.adr[s][i]});
+  const dd=[c].concat(e.map(x=>x==null?NaN:x)), ww=[wc[wc.length-1]].concat(w.map(x=>x==null?NaN:x));
+  const pass=[...EMA_DAILY.map(t=>t[2](dd[0],dd.slice(1))?t[1]:null),...EMA_WEEKLY.map(t=>t[2](ww[0],ww.slice(1))?t[1]:null)].filter(Boolean);
+  const chips=['Within '+Math.abs(dist).toFixed(1)+'% of 52-week high',
+    flo==='–'?'Float: no data':'Float % not more than '+flo.replace('%',''),
+    adr==null?'ADR: fills after nightly update':'ADR % from '+adr.toFixed(1)];
+  return '<div class="gvsn"><p class="gvqn">Filter settings for this day (type these into your boxes)</p>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px">'+chips.map(x=>'<span class="sectag"><b>'+x+'</b></span>').join('')+'</div>'+
+    '<p class="gvqn" style="margin-top:6px">EMA boxes that would have been ticked:</p>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px">'+(pass.length?pass.map(x=>'<span class="sectag">'+x+'</span>').join(''):'<span class="sectag">none</span>')+'</div></div>';
 }
 /* Compact earnings box for the grid: market cap, then the last 8 quarters of EPS and sales with YoY. */
 function gvEarn(t){
