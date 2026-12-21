@@ -1195,7 +1195,7 @@ async function gvDate(inp){
   const cell=v=>v==null?'<td>–</td>':'<td class="'+(v<0?'neg':'pos')+'">'+(v>0?'+':'')+v.toFixed(1)+'%</td>';
   q.innerHTML='<p class="gvqn">As of close of '+fmtDate(r.day)+(r.day!==day?' (last trading day on or before '+fmtDate(day)+')':'')+' · ₹'+r.close.toLocaleString('en-IN')+' <button type="button" class="gvqx" aria-label="Clear date">✕</button></p>'+
     '<table class="gvqt"><thead><tr><th>Week</th><th>Month</th><th>1W</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody><tr>'+['tw','tm','w','m','q','h'].map(k=>cell(r[k])).join('')+'</tr></tbody></table>';
-  const sn=await hxSnap(s,day);if(inp.value===day){q.querySelectorAll('.gvsn').forEach(x=>x.remove());if(sn)q.insertAdjacentHTML('beforeend','<div class="gvsn">'+sn+'</div>')}
+  const sn=await hxSnap(s,day,r);if(inp.value===day){q.querySelectorAll('.gvsn').forEach(x=>x.remove());if(sn)q.insertAdjacentHTML('beforeend','<div class="gvsn">'+sn+'</div>')}
 }
 /* Screener values for one stock on a past day: EMAs, 52-week-high distance, float (latest filing on or before the day), ADR. */
 function hxSeries(s,day){const t=new Date(day+'T00:00:00');return (async()=>{const from=addMonths(t,-18),ms=[];
@@ -1209,7 +1209,7 @@ function lazyJSON(url){return fetch(url+'?d='+new Date().toISOString().slice(0,1
 let IAPp=null,ADRHp=null;
 function getIA(){return IAPp||(IAPp=lazyJSON('data/ianapi.json').then(j=>j?(j.d||j):null))}
 function getADRH(){return ADRHp||(ADRHp=lazyJSON('data/adr_hist.json'))}
-async function hxSnap(s,day){
+async function hxSnap(s,day,r){
   const ser=await hxSeries(s,day);if(!ser.length)return '';
   const cl=ser.map(x=>x[1]),c=cl[cl.length-1];
   const e=[10,20,50,100,200].map(n=>emaLast(cl,n));
@@ -1222,9 +1222,12 @@ async function hxSnap(s,day){
   if(AH&&AH.adr&&AH.adr[s])AH.dates.forEach((d,i)=>{if(d<=day&&AH.adr[s][i]!=null)adr=AH.adr[s][i]});
   const dd=[c].concat(e.map(x=>x==null?NaN:x)), ww=[wc[wc.length-1]].concat(w.map(x=>x==null?NaN:x));
   const pass=[...EMA_DAILY.map(t=>t[2](dd[0],dd.slice(1))?t[1]+' (daily)':null),...EMA_WEEKLY.map(t=>t[2](ww[0],ww.slice(1))?t[1].replace(' wk','')+' (weekly)':null)].filter(Boolean);
+  const PN={tw:'This week',tm:'This month',w:'1 Week',m:'1 Month',q:'3 Months',h:'6 Months'},pk=state.period,pr=r?r[pk]:null;
   const rw=(a,b)=>'<tr><td>'+a+'</td><td><b>'+b+'</b></td></tr>';
   return '<div class="gvsn"><p class="gvqn"><b>Your filter boxes for this day</b></p>'+
     '<table class="gvqt"><tbody>'+
+    rw('Gain up to % ('+PN[pk]+')',pr==null?'–':Math.max(0,pr).toFixed(1)+'%')+
+    rw('Fall no more than % ('+PN[pk]+')',pr==null?'–':Math.max(0,-pr).toFixed(1)+'%')+
     rw('Within % of 52-week high (type)',Math.abs(dist).toFixed(1)+'%')+
     rw('Float % not more than (type)',flo==='–'?'no data':flo.replace('%',''))+
     rw('ADR %',adr==null?'shows after nightly update':adr.toFixed(1)+'%')+
