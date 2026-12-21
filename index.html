@@ -1221,14 +1221,16 @@ async function hxSnap(s,day){
   const AH=await getADRH();let adr=null;
   if(AH&&AH.adr&&AH.adr[s])AH.dates.forEach((d,i)=>{if(d<=day&&AH.adr[s][i]!=null)adr=AH.adr[s][i]});
   const dd=[c].concat(e.map(x=>x==null?NaN:x)), ww=[wc[wc.length-1]].concat(w.map(x=>x==null?NaN:x));
-  const pass=[...EMA_DAILY.map(t=>t[2](dd[0],dd.slice(1))?t[1]:null),...EMA_WEEKLY.map(t=>t[2](ww[0],ww.slice(1))?t[1]:null)].filter(Boolean);
-  const chips=['Within '+Math.abs(dist).toFixed(1)+'% of 52-week high',
-    flo==='–'?'Float: no data':'Float % not more than '+flo.replace('%',''),
-    adr==null?'ADR: fills after nightly update':'ADR % from '+adr.toFixed(1)];
-  return '<div class="gvsn"><p class="gvqn">Filter settings for this day (type these into your boxes)</p>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:6px">'+chips.map(x=>'<span class="sectag"><b>'+x+'</b></span>').join('')+'</div>'+
-    '<p class="gvqn" style="margin-top:6px">EMA boxes that would have been ticked:</p>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:6px">'+(pass.length?pass.map(x=>'<span class="sectag">'+x+'</span>').join(''):'<span class="sectag">none</span>')+'</div></div>';
+  const pass=[...EMA_DAILY.map(t=>t[2](dd[0],dd.slice(1))?t[1]+' (daily)':null),...EMA_WEEKLY.map(t=>t[2](ww[0],ww.slice(1))?t[1].replace(' wk','')+' (weekly)':null)].filter(Boolean);
+  const rw=(a,b)=>'<tr><td>'+a+'</td><td><b>'+b+'</b></td></tr>';
+  return '<div class="gvsn"><p class="gvqn"><b>Your filter boxes for this day</b></p>'+
+    '<table class="gvqt"><tbody>'+
+    rw('Within % of 52-week high (type)',Math.abs(dist).toFixed(1)+'%')+
+    rw('Float % not more than (type)',flo==='–'?'no data':flo.replace('%',''))+
+    rw('ADR %',adr==null?'shows after nightly update':adr.toFixed(1)+'%')+
+    '</tbody></table>'+
+    '<p class="gvqn" style="margin-top:8px"><b>EMA boxes that would have been ticked</b></p>'+
+    (pass.length?'<ul style="margin:4px 0 0 18px;padding:0">'+pass.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="gvqn">none</p>')+'</div>';
 }
 /* Compact earnings box for the grid: market cap, then the last 8 quarters of EPS and sales with YoY. */
 function gvEarn(t){
