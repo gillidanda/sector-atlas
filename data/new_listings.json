@@ -23,9 +23,9 @@
  },
  "NSE": {
   "d": "2026-12-20",
-  "ind": null,
-  "name": "National Stock Exchange of India Limited",
-  "pending": true,
+  "ind": "Investment Services",
+  "name": "National Stock Exchange",
+  "pending": false,
   "note": "added by hand; no price data yet"
  }
 }
