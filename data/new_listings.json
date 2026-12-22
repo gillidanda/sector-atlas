@@ -45,23 +45,23 @@
  },
  "ASTAR": {
   "d": "2026-11-25",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Jewelry & Silverware",
+  "name": "Asian Star Company Ltd",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "COMPEAU": {
   "d": "2026-11-25",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Retail (Specialty)",
+  "name": "Competent Automobiles Company",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "CURAA": {
   "d": "2026-11-25",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Software & Programming",
+  "name": "Cura Technologies",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "EENERGY": {
@@ -73,16 +73,16 @@
  },
  "MITSU": {
   "d": "2026-11-25",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Containers & Packaging",
+  "name": "Mitsu Chem Plast",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "WHBRADY": {
   "d": "2026-11-25",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Misc. Capital Goods",
+  "name": "WH Brady & Company Ltd",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "CRYSTALCP": {
@@ -94,16 +94,16 @@
  },
  "MROTEK": {
   "d": "2026-11-26",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Communications Equipment",
+  "name": "Umiya Buildcon",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "MPDL": {
   "d": "2026-11-26",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Construction Services",
+  "name": "MPDLLtd",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "MAHACOAL": {
@@ -129,9 +129,9 @@
  },
  "BAJAJNIV": {
   "d": "2026-12-08",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Misc. Capital Goods",
+  "name": "Maharashtra Scooters",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "RAJCC": {
