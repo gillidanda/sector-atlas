@@ -2,31 +2,46 @@
  "TANFACIND": {
   "d": "2026-12-15",
   "ind": "Chemical Manufacturing",
-  "name": "TANFAC Industries Ltd-$"
+  "name": "TANFAC Industries Ltd-$",
+  "sec": "Chemicals",
+  "grp": "Specialty Chemicals",
+  "fixed": true
  },
  "FIBE": {
   "d": "2026-12-17",
   "ind": "Textiles - Non Apparel",
-  "name": "Fiberweb India Ltd"
+  "name": "Fiberweb India Ltd",
+  "sec": "Textiles",
+  "grp": "Fabrics, Denim & Suiting",
+  "fixed": true
  },
  "ATOMBERG": {
   "d": "2026-12-18",
   "ind": null,
   "name": "Atomberg Technologies",
-  "pending": true
+  "pending": true,
+  "sec": "Consumer Discretionary",
+  "grp": "Home Appliances & Consumer Durables",
+  "fixed": true
  },
  "PRISMOYO": {
   "d": "2026-12-18",
   "ind": null,
   "name": "Oravel Stays",
-  "pending": true
+  "pending": true,
+  "sec": "Services",
+  "grp": "Hotels & Hospitality",
+  "fixed": true
  },
  "NSE": {
   "d": "2026-12-20",
   "ind": "Investment Services",
   "name": "National Stock Exchange",
   "pending": false,
-  "note": "added by hand; no price data yet"
+  "note": "added by hand; no price data yet",
+  "sec": "Financials",
+  "grp": "Exchanges & Market Infrastructure",
+  "fixed": true
  },
  "ASTAR": {
   "d": "2026-11-25",

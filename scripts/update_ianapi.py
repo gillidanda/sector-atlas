@@ -39,7 +39,7 @@ def num(v):
 
 def extract(j):
     """Keep only what CAN SLIM needs."""
-    out = {"name": j.get("companyName")}
+    out = {"name": j.get("companyName"), "ind": (j.get("industry") or "").strip() or None}
     fin = j.get("financials") or []
     ann, qtr = [], []
     for f in fin:
@@ -102,12 +102,15 @@ def main():
     todo_new = sorted([s for s in perf if s not in db], key=lambda s: perf[s].get("l") != 1)
     todo_res = [s for s in perf if s in db and latest_q(s) > (db[s].get("lq") or "")
                 and now - db[s].get("t", 0) > 86400 / 2]
-    todo_old = sorted([s for s in perf if s in db and now - db[s].get("t", 0) > REFRESH_DAYS * 86400],
+    todo_old = sorted([s for s in perf if s in db and ("ind" not in db[s] and db[s].get("ann")
+                       or now - db[s].get("t", 0) > REFRESH_DAYS * 86400)],
                       key=lambda s: db[s].get("t", 0))
     # stocks fetched before profit was recorded (first batch): fetch again on a manual full load
     todo_nonet = [s for s in perf if s in db and db[s].get("qtr")
                   and not any(len(r) > 3 and r[3] is not None for r in db[s]["qtr"])] \
         if os.environ.get("IANAPI_FIRST") else []
+    # stocks fetched before the industry label was kept: refreshed first among the old ones (used to group new listings)
+    todo_old.sort(key=lambda s: "ind" in db[s])
     order = []
     for s in todo_res + todo_new + todo_nonet + todo_old:   # fresh results first, then never fetched, then oldest
         if s not in order:

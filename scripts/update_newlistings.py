@@ -6,8 +6,15 @@ Each evening, before the price update:
   2. Symbols not seen on any earlier day are new listings. (The first run only records what exists today.)
   3. Each new symbol is checked on IndianAPI (one request): real companies come back with a name and an
      industry; ETFs, bonds and the like don't, and are skipped.
-  4. The company goes into the "New listings" sector, in a sub-sector named after its IndianAPI industry,
-     as a Smallcap until its size is known. From then on every page treats it like any other stock.
+  4. The company goes into the "New listings" sector as a Smallcap until its size is known. From then on every
+     page treats it like any other stock.
+  5. Grouping by similar stocks: the stocks already on the site that share its IndianAPI industry label
+     (kept in data/ianapi.json) show which of the site's sector > group most of them sit in. Inside "New listings"
+     the stock goes under that group's name (NSE -> "Exchanges & Market Infrastructure", like BSE and MCX).
+     No clear match yet: it waits in "Industry pending" and is tried again every evening.
+     A group set by hand ("fixed": true in data/new_listings.json) is never changed.
+  6. One year after listing (full data: 52-week high, 200-day EMA) the stock leaves "New listings" and moves
+     into that main sector and group.
 Seen symbols: data/nse_seen.json. Added listings (symbol -> date, industry): data/new_listings.json.
 """
 import csv
@@ -32,6 +39,10 @@ SECTOR = "New listings"
 PENDING = "Industry pending"   # sub-sector for stocks IndianAPI doesn't know yet
 NSE_DIR = ROOT / "nse-data"
 MAX_NEW = 15            # IndianAPI requests per run at most
+IANAPI = ROOT / "data" / "ianapi.json"
+GRADUATE_DAYS = 365     # days in New listings before moving into the main sector
+MIN_PEERS = 2           # a group needs at least this many stocks with the same industry label
+MIN_SHARE = 0.4         # ... and at least this share of them
 SKIP = re.compile(r"(ETF|BEES|IETF|NIFTY|SENSEX|LIQUID|GOLD|SILVER|^SGB|^NCD|^MAFANG|^MON100|INAV)", re.I)
 
 
@@ -99,6 +110,35 @@ def load_data(html):
     return m, json.loads(m.group(1))
 
 
+def peer_groups(data):
+    """IndianAPI industry label -> Counter of (sector, group) among stocks already on the site."""
+    from collections import Counter
+    try:
+        ia = json.loads(IANAPI.read_text())
+    except Exception:
+        return {}
+    out = {}
+    for sec in data:
+        if sec["n"] == SECTOR:
+            continue
+        for sub in sec["s"]:
+            if sub["n"].lower().startswith("others"):
+                continue
+            for t in sub["x"]:
+                ind = (ia.get(t[0]) or {}).get("ind")
+                if ind:
+                    out.setdefault(ind, Counter())[(sec["n"], sub["n"])] += 1
+    return out
+
+
+def best_group(ind, peers):
+    c = peers.get(ind) if ind else None
+    if not c:
+        return None
+    (grp, n), tot = c.most_common(1)[0], sum(c.values())
+    return grp if n >= MIN_PEERS and n / tot >= MIN_SHARE else None
+
+
 def main():
     try:
         today_syms = nse_symbols()
@@ -150,10 +190,9 @@ def main():
             name, ind = ia_lookup(s, key)
             calls += 1
             if ind:
-                put(s, ind)
-                v.update(ind=ind, name=name, pending=False)
+                v.update(ind=ind, name=name or v.get("name"), pending=False)
                 changed = True
-                log(f"{s}: industry found ({ind}), moved out of {PENDING}")
+                log(f"{s}: industry found ({ind})")
 
     # 2. new symbols
     for s in new:
@@ -167,12 +206,50 @@ def main():
             log(f"{s}: not on IndianAPI and not an EQ share in the NSE file (ETF, bond etc.): skipped")
             done.add(s)
             continue
-        sub_name = ind or PENDING
-        put(s, sub_name)
+        put(s, PENDING)
         added[s] = {"d": date.today().isoformat(), "ind": ind, "name": name, "pending": not ind}
         done.add(s)
         changed = True
-        log(f"Added {s} ({name or '?'}) to {SECTOR} > {sub_name}")
+        log(f"Added {s} ({name or '?'}) to {SECTOR}")
+    # 3. group each listing with similar stocks; after GRADUATE_DAYS move it into the main sector
+    peers = peer_groups(data)
+    where = {t[0]: (sec["n"], sub["n"], t) for sec in data for sub in sec["s"] for t in sub["x"]}
+    today = date.today()
+    for s, v in added.items():
+        if v.get("moved") or s not in where:
+            continue
+        if not v.get("fixed"):
+            g = best_group(v.get("ind"), peers)
+            if g and [v.get("sec"), v.get("grp")] != list(g):
+                v["sec"], v["grp"] = g
+                changed = True
+        grp = v.get("grp") or PENDING
+        if where[s][0] == SECTOR and where[s][1] != grp:
+            put(s, grp)
+            changed = True
+            log(f"{s}: grouped under {grp} ({v.get('sec') or '?'})")
+        try:
+            age = (today - date.fromisoformat(v["d"])).days
+        except Exception:
+            continue
+        if age >= GRADUATE_DAYS and v.get("sec") and v.get("grp"):
+            main_sec = next((x for x in data if x["n"] == v["sec"]), None)
+            main_sub = next((x for x in main_sec["s"] if x["n"] == v["grp"]), None) if main_sec else None
+            if main_sub is None:
+                log(f"{s}: {v['sec']} > {v['grp']} not found on the site: stays in {SECTOR}")
+                continue
+            cap = where[s][2][1]
+            sec = get_sec()
+            for sub in sec["s"]:
+                sub["x"] = [t for t in sub["x"] if t[0] != s]
+            sec["s"] = [x for x in sec["s"] if x["x"]]
+            main_sub["x"].append([s, cap])
+            main_sub["x"].sort()
+            v["moved"] = today.isoformat()
+            changed = True
+            log(f"{s}: one year listed, moved to {v['sec']} > {v['grp']}")
+    if not get_sec()["s"]:
+        data.remove(get_sec())
     # symbols beyond MAX_NEW stay "unseen" and are tried on the next run
     SEEN.write_text(json.dumps(sorted((seen | (today_syms - set(new))) | done)))
     if changed:
