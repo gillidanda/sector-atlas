@@ -27,5 +27,208 @@
   "name": "National Stock Exchange",
   "pending": false,
   "note": "added by hand; no price data yet"
+ },
+ "ASTAR": {
+  "d": "2026-11-25",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "COMPEAU": {
+  "d": "2026-11-25",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "CURAA": {
+  "d": "2026-11-25",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "EENERGY": {
+  "d": "2026-11-25",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MITSU": {
+  "d": "2026-11-25",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "WHBRADY": {
+  "d": "2026-11-25",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "CRYSTALCP": {
+  "d": "2026-11-26",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MROTEK": {
+  "d": "2026-11-26",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MPDL": {
+  "d": "2026-11-26",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MAHACOAL": {
+  "d": "2026-11-27",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "HEGRAPHITE": {
+  "d": "2026-11-27",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "FOODLINK": {
+  "d": "2026-12-03",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "BAJAJNIV": {
+  "d": "2026-12-08",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "RAJCC": {
+  "d": "2026-12-08",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MATANGI": {
+  "d": "2026-12-08",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "SWARA": {
+  "d": "2026-12-09",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "ENCUBE": {
+  "d": "2026-12-10",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "INTEGRIS": {
+  "d": "2026-12-11",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "SKCIL": {
+  "d": "2026-12-11",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "TMCINDIA": {
+  "d": "2026-12-11",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "TRAVELPLUS": {
+  "d": "2026-12-11",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "TIERAMET": {
+  "d": "2026-12-11",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "GUJVICTORY": {
+  "d": "2026-12-14",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MILEGEARS": {
+  "d": "2026-12-15",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "MEHTAHITEC": {
+  "d": "2026-12-15",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "INCRDFIN": {
+  "d": "2026-12-16",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "VERITASFIN": {
+  "d": "2026-12-16",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "KRISHNAGVK": {
+  "d": "2026-12-17",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
+ },
+ "LALBABA": {
+  "d": "2026-12-17",
+  "ind": null,
+  "name": null,
+  "pending": true,
+  "note": "added by hand from NSE files; first day in files"
  }
 }
