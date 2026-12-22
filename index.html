@@ -96,6 +96,7 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,36px);line-height:1.15;ma
 #gvPop{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--ink);overflow:auto}
 #gvPop .gvh{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
 #gvPop .gvh b{font-size:17px}
+#thstrip,.gvth{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 4px}.thchip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}.thchip b{font-family:var(--mono);margin-left:4px}.thdd{position:relative;display:inline-flex;align-items:center;gap:2px}.thcar{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:12px;padding:2px 7px;font-size:12px;cursor:pointer}.thdd.open .thcar{background:var(--ink);color:#fff}.thmenu{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px;width:max-content;max-width:560px;flex-wrap:wrap;gap:6px}.thmenu .thchip{white-space:nowrap}.thdd.open .thmenu{display:flex}.thmh{flex-basis:100%;font-size:12px;font-weight:600;color:var(--muted)}.thgrp{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px dashed var(--line);border-radius:16px;padding:2px 6px 2px 8px}.thgrp .thsec{font-size:12px;font-weight:600;color:var(--muted);margin-right:2px}.thchip .thpc{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:4px}.thchip.on .thpc{color:#fff}.thchip.hot{border-color:var(--up);color:var(--up)}.thchip.on{background:var(--up);color:#fff;border-color:var(--up)}
 #gvPop .gvx{margin-left:auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 14px;border-radius:8px;cursor:pointer;font:inherit}
 #gvPop .gvg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 14px}
 @media(max-width:760px){#gvPop .gvg{grid-template-columns:minmax(0,1fr)}}
@@ -462,14 +463,15 @@ function gainersHTML(pool){
   if(gmin&&typeof FUND==='undefined')loadFundOnce(()=>render());
   const FD=typeof FUND!=='undefined'?FUND.d:null,gmc=s=>{const f=FD&&FD[s],p=PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
   const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&scrOk(t[0],k)&&adrOk(t[0])&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
-  const rows=all.slice(0,state.gn);
+  const strip=themeStrip(all),shown=themeApply(all),rows=shown.slice(0,state.gn);
   GV=gmin&&!FD?null:{k,all};
   if(gmin&&!FD)return h+'<p class="empty">Loading company sizes…</p></section>';
+  h+=strip?'<div id="thstrip">'+strip+'</div>':'';
   if(!rows.length)return h+'<p class="empty">No stocks for this selection.</p></section>';
   h+='<ol class="gl">'+rows.map((t,i)=>{
     const r=PD[t[0]],m=TK[t[0]];
     return '<li><span class="rk">'+(i+1)+'</span><span>'+flagBtn(t[0])+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(t[0])+'/" target="_blank" rel="noopener">'+esc(t[0])+'</a>'+chartBtn(t[0])+'<span class="ss">'+esc(m.sub)+' · '+CAPN[m.cap]+(FD&&gmc(t[0])!=null?' · MCap ₹'+Math.round(gmc(t[0])).toLocaleString('en-IN')+' cr':'')+(R[t[0]]!=null?' · Rating '+R[t[0]]:'')+'</span></span><span class="px">₹'+(r.p/(1+r[k]/100)).toLocaleString('en-IN',{maximumFractionDigits:2})+' → ₹'+r.p.toLocaleString('en-IN')+'</span><span class="rt">'+fmtPct(r[k])+'</span></li>';
-  }).join('')+'</ol>'+(all.length>rows.length?'<button type="button" class="more" data-more="1">Show next 10 ('+rows.length+' of '+all.length+' shown)</button>':'')+'</section>';
+  }).join('')+'</ol>'+(shown.length>rows.length?'<button type="button" class="more" data-more="1">Show next 10 ('+rows.length+' of '+shown.length+' shown)</button>':'')+'</section>';
   return h;
 }
 
@@ -1123,6 +1125,32 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.ge
    A chart loads only when its card is near the screen and is unloaded when far away. */
 var GV=null,gvObs=null;
 const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)+'&interval=1D';
+var THSEL=null,THGRP=false;   /* theme strip: chosen sub-sector, group-by-theme switch */
+function themeCounts(list,lv){lv=lv||'sub';const L=list.slice(0,100),c={};L.forEach(t=>{const m=TK[t[0]];if(!m)return;const k=m[lv];if(!k||/^others|^new listings|^diversified & others/i.test(k))return;c[k]=(c[k]||0)+1});return {c:Object.entries(c).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),n:L.length,tot:list.length}}
+function thSel(){if(!THSEL)return null;const i=THSEL.indexOf('|');return {lv:THSEL.slice(0,i),k:THSEL.slice(i+1)}}
+function themeApply(list){let out=list;if(THGRP){const rs={},rb={};themeCounts(list,'sec').c.forEach(([k],i)=>rs[k]=i);themeCounts(list,'sub').c.forEach(([k],i)=>rb[k]=i);const R=(o,k)=>o[k]==null?999:o[k];out=list.map((t,i)=>[t,i]).sort((x,y)=>{const A=TK[x[0][0]]||{},B=TK[y[0][0]]||{};return R(rs,A.sec)-R(rs,B.sec)||R(rb,A.sub)-R(rb,B.sub)||x[1]-y[1]}).map(x=>x[0])}
+ const S=thSel();return S?out.filter(t=>(TK[t[0]]||{})[S.lv]===S.k):out}
+function lvTotals(lv){const mn=state.gmc||0,FD=typeof FUND!=='undefined'?FUND.d:null,t={};Object.keys(TK).forEach(s=>{if(!PD||!PD[s])return;if(mn&&!(FD&&(mcOf(s)||0)>=mn))return;const k=TK[s][lv];t[k]=(t[k]||0)+1});return t}
+function subTotals(){return lvTotals('sub')}
+function thChips(list,lv,max){const {c}=themeCounts(list,lv),TT=lvTotals(lv),word=lv==='sec'?'sector':'industry';
+ return c.slice(0,max).map(([k,v])=>{const T=Math.max(TT[k]||v,v),pc=Math.round(v/T*100),hot=v>=3||(v>=2&&pc>=30),id=lv+'|'+k;
+  return '<button type="button" class="thchip'+(hot?' hot':'')+(THSEL===id?' on':'')+'" data-gth="'+esc(id)+'" title="'+v+' of the '+T+' stocks in this '+word+(state.gmc?' (with your Min MCap)':'')+' pass your filters ('+pc+'%). Green = 3 or more stocks, or 2 or more that are at least 30% of the '+word+'.">'+esc(k)+'<b>'+v+'/'+T+'</b><span class="thpc">'+pc+'%</span></button>'}).join('')}
+function thSubBySec(list){const sec=themeCounts(list,'sec').c,sub=themeCounts(list,'sub').c,S=thSel(),by={};
+ sub.forEach(([k])=>{const L=list.find(t=>(TK[t[0]]||{}).sub===k),m=L&&TK[L[0]];if(m)(by[m.sec]=by[m.sec]||[]).push(k)});
+ let secs=sec.map(x=>x[0]).filter(k=>by[k]);if(S&&S.lv==='sec')secs=secs.filter(k=>k===S.k);
+ const html=thChips(list,'sub',99),cell={};html.replace(/<button[\s\S]*?<\/button>/g,b=>{const m=b.match(/data-gth="sub\|([^"]*)"/);if(m)cell[m[1].replace(/&amp;/g,'&')]=b;return b});
+ return secs.map(k=>'<span class="thgrp"><span class="thsec">'+esc(k)+':</span>'+by[k].map(x=>cell[x]||'').join('')+'</span>').join('')}
+var THOPEN=null;
+function thSecMenus(list){const sec=themeCounts(list,'sec').c,sub=themeCounts(list,'sub').c,by={};
+ sub.forEach(([k])=>{const L=list.find(t=>(TK[t[0]]||{}).sub===k),m=L&&TK[L[0]];if(m)(by[m.sec]=by[m.sec]||[]).push(k)});
+ const secHtml=thChips(list,'sec',99),subHtml=thChips(list,'sub',99),cell=(h,lv)=>{const o={};h.replace(/<button[\s\S]*?<\/button>/g,b=>{const m=b.match(new RegExp('data-gth="'+lv+'\\|([^"]*)"'));if(m)o[m[1].replace(/&amp;/g,'&')]=b;return b});return o},SC=cell(secHtml,'sec'),SB=cell(subHtml,'sub');
+ return sec.slice(0,12).map(([k])=>{const subs=by[k]||[];return '<span class="thdd'+(THOPEN===k?' open':'')+'">'+(SC[k]||'')+
+  (subs.length?'<button type="button" class="thcar" data-thdd="'+esc(k)+'" title="Show the sub-groups of '+esc(k)+'">▾ '+subs.length+'</button><span class="thmenu"><span class="thmh">'+esc(k)+' — sub-groups in this scan</span>'+subs.map(x=>SB[x]||'').join('')+'</span>':'')+'</span>'}).join('')}
+function themeStrip(list){const {c,n,tot}=themeCounts(list,'sub');if(!c.length)return '';
+ return '<span class="sectag" title="Sectors and industries of the stocks that pass your filters right now (counted in the top 100 of the list). 3/14 = 3 of the 14 stocks there (with your Min MCap) pass. Green = 3 or more stocks, or 2 or more that are at least 30% of the group. Click one to show only its stocks.">Main sectors in this scan — click ▾ for sub-groups ('+(tot>n?'top '+n+' of '+tot:n+' stocks')+'):</span>'+
+  thSecMenus(list)+
+  (THSEL?'<button type="button" class="thchip" data-gth="">✕ All themes</button>':'')+
+  '<label class="sectag" style="cursor:pointer"><input type="checkbox" data-gthg="1"'+(THGRP?' checked':'')+'> Group by theme</label>'}
 function gvOpen(){
   let ov=document.getElementById('gvPop');
   if(!ov){ov=document.createElement('div');ov.id='gvPop';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Grid view');
@@ -1143,16 +1171,17 @@ function gvFill(reset){
       '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>'+adrBox()+
       '<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
   }else{
-    k=state.period;all=(GV&&GV.k===k?GV.all:[]).filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0]));n=Math.min(state.gn,all.length);headHTML=null;
+    k=state.period;all=(GV&&GV.k===k?GV.all:[]).filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0]));var thAll=all;all=themeApply(all);n=Math.min(state.gn,all.length);headHTML=null;
   }
   if(reset||!ov.querySelector('.gvg')){
     ov.innerHTML=headHTML||'<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
-      (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+retBox()+adrBox()+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvg"></div><div class="gvf"></div>';
+      (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+retBox()+adrBox()+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvth" style="padding:4px 14px 0"></div><div class="gvg"></div><div class="gvf"></div>';
     if(gvObs)gvObs.disconnect();
     gvObs=new IntersectionObserver(es=>es.forEach(e=>{const f=e.target.querySelector('iframe');if(!f)return;
       if(e.isIntersecting){if(!f.dataset.on){f.src=gvUrl(f.dataset.s);f.dataset.on='1'}}
       else if(f.dataset.on){f.src='about:blank';delete f.dataset.on}}),{root:ov,rootMargin:'700px 0px'});
   }
+  {const th=ov.querySelector('.gvth');if(th)th.innerHTML=sec?'':themeStrip(typeof thAll!=='undefined'?thAll:all)}
   const g=ov.querySelector('.gvg');
   for(let i=g.children.length;i<n;i++){
     const s=all[i][0],m=TK[s],v=sec?gsVal(s,k):PD[s][k];
@@ -1265,6 +1294,9 @@ function gvClick(e){
   const p=e.target.closest('[data-gvp]');if(p){state.period=p.dataset.gvp;state.gn=10;render();gvFill(true)}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')gvClose()});
+document.addEventListener('click',e=>{const dd=e.target.closest&&e.target.closest('[data-thdd]');if(dd){const k=dd.dataset.thdd;THOPEN=THOPEN===k?null:k;document.querySelectorAll('.thdd').forEach(x=>{const c=x.querySelector('[data-thdd]');x.classList.toggle('open',!!c&&c.dataset.thdd===THOPEN)});return}if(THOPEN&&!(e.target.closest&&e.target.closest('.thmenu'))){THOPEN=null;document.querySelectorAll('.thdd.open').forEach(x=>x.classList.remove('open'))}});
+document.addEventListener('click',e=>{const th=e.target.closest&&e.target.closest('[data-gth]');if(th){const v=th.dataset.gth||null;THSEL=(v&&THSEL!==v)?v:null;state.gn=10;GS.n=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);return}});
+document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.gthg){THGRP=e.target.checked;state.gn=10;GS.n=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true)}});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-gvopen]')){GS.sec=null;gvOpen()}});
 
 /* Sector performance: with "Grid view" switched on, clicking a sector opens all its stocks as charts
