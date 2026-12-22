@@ -48,7 +48,9 @@
   "ind": "Jewelry & Silverware",
   "name": "Asian Star Company Ltd",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Consumer Discretionary",
+  "grp": "Jewellery"
  },
  "COMPEAU": {
   "d": "2026-11-25",
@@ -76,14 +78,18 @@
   "ind": "Containers & Packaging",
   "name": "Mitsu Chem Plast",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Industrials",
+  "grp": "Packaging & Plastic Films"
  },
  "WHBRADY": {
   "d": "2026-11-25",
   "ind": "Misc. Capital Goods",
   "name": "WH Brady & Company Ltd",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Industrials",
+  "grp": "Industrial Machinery & Engines"
  },
  "CRYSTALCP": {
   "d": "2026-11-26",
@@ -104,7 +110,9 @@
   "ind": "Construction Services",
   "name": "MPDLLtd",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Realty",
+  "grp": "Real Estate Developers"
  },
  "MAHACOAL": {
   "d": "2026-11-27",
@@ -132,13 +140,15 @@
   "ind": "Misc. Capital Goods",
   "name": "Maharashtra Scooters",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Industrials",
+  "grp": "Industrial Machinery & Engines"
  },
  "RAJCC": {
   "d": "2026-12-08",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Food Processing",
+  "name": "Raj Oil Mills",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "MATANGI": {
@@ -157,30 +167,34 @@
  },
  "ENCUBE": {
   "d": "2026-12-10",
-  "ind": null,
-  "name": null,
-  "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "ind": "Biotechnology & Drugs",
+  "name": "Encube Ethicals",
+  "pending": false,
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Healthcare",
+  "grp": "Pharma Formulations (Branded & Generic)"
  },
  "INTEGRIS": {
   "d": "2026-12-11",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Medical Equipment & Supplies",
+  "name": "Integris Medtech",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "SKCIL": {
   "d": "2026-12-11",
-  "ind": null,
-  "name": null,
-  "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "ind": "Construction - Raw Materials",
+  "name": "Shri Keshav Cements and Infra",
+  "pending": false,
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Building Materials",
+  "grp": "Cement"
  },
  "TMCINDIA": {
   "d": "2026-12-11",
-  "ind": null,
-  "name": null,
-  "pending": true,
+  "ind": "Electronic Instr. & Controls",
+  "name": "Tmc Transformers India",
+  "pending": false,
   "note": "added by hand from NSE files; first day in files"
  },
  "TRAVELPLUS": {
