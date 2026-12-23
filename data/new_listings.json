@@ -57,7 +57,9 @@
   "ind": "Retail (Specialty)",
   "name": "Competent Automobiles Company",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Consumer Discretionary",
+  "grp": "Jewellery"
  },
  "CURAA": {
   "d": "2026-11-25",
