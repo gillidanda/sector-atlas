@@ -119,8 +119,19 @@ def history(h, sid):
     return None
 
 
+def quotes_are_close_of(day, now):
+    """True while Dhan's quotes still show the closing values of `day`: from 15:45 IST that day until
+    8:45 on the next weekday (so runs after midnight and at the weekend work too)."""
+    if day is None:
+        return False
+    nxt = day + pd.Timedelta(days=1)
+    while nxt.weekday() >= 5:
+        nxt += pd.Timedelta(days=1)
+    return day + pd.Timedelta(hours=15, minutes=45) <= now < nxt + pd.Timedelta(hours=8, minutes=45)
+
+
 def todays_quotes(h, ids):
-    """Closing values for today from Dhan's quote API, only used after 15:45 IST."""
+    """Closing values of the latest session from Dhan's quote API."""
     try:
         r = requests.post("https://api.dhan.co/v2/marketfeed/ohlc", json={"IDX_I": ids}, headers=h, timeout=30)
         d = ((r.json() or {}).get("data") or {}).get("IDX_I") or {}
@@ -234,7 +245,6 @@ def main():
     h = {"access-token": tok, "client-id": cid, "Content-Type": "application/json"}
     as_of = stock_as_of()
     now = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
-    after_close = (now.hour, now.minute) >= (15, 45)
     data = {}
     for grp, name, sid in INDICES:
         x = history(h, sid)
@@ -242,10 +252,10 @@ def main():
             log(f"{name} ({sid}): no data")
             continue
         data[sid] = x
-    # Dhan's daily history can stop a day short: add today's close from the quote API
-    today = pd.Timestamp(now.date())
-    behind = [sid for sid, x in data.items() if x.index[-1] < today]
-    if behind and after_close and now.weekday() < 5 and as_of is not None and as_of == today:
+    # Dhan's daily history can stop a day short: add the latest close from the quote API
+    today = as_of
+    behind = [sid for sid, x in data.items() if as_of is not None and x.index[-1] < as_of]
+    if behind and quotes_are_close_of(as_of, pd.Timestamp(now).tz_localize(None)):
         q = todays_quotes(h, behind)
         added = 0
         for sid in behind:
@@ -256,7 +266,7 @@ def main():
                 if abs(lp / float(x["c"].iloc[-1]) - 1) < 0.2 or sid == 21:   # VIX can jump
                     x.loc[today] = [o.get("open") or lp, max(o.get("high") or lp, lp), min(o.get("low") or lp, lp), lp]
                     added += 1
-        log(f"Added today's close from quotes for {added} of {len(behind)} indices")
+        log(f"Added the {today.date()} close from quotes for {added} of {len(behind)} indices")
     try:
         extra = nse_extra(as_of)
     except Exception as e:
@@ -293,6 +303,12 @@ def main():
     dates = pd.Series([r["dt"] for g in groups.values() for r in g]).value_counts()
     payload = {"asOf": dates.index[0], "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                "g": [{"n": k, "x": v} for k, v in groups.items()]}
+    try:   # never replace a newer day with an older one
+        old = re.search(r'"asOf":"([0-9-]{10})"', OUT.read_text(encoding="utf-8")[:300]).group(1)
+    except (OSError, AttributeError):
+        old = ""
+    if old > payload["asOf"]:
+        sys.exit(f"Index data only reaches {payload['asOf']}, saved file has {old}: keeping the newer one")
     OUT.write_text("const IDX=" + json.dumps(payload, separators=(",", ":"), allow_nan=False) + ";\n", encoding="utf-8")
     n = sum(len(v) for v in groups.values())
     log(f"Wrote indices.js: {n} of {len(INDICES) + len(NSE_EXTRA)} indices, as of {payload['asOf']}; dates {dates.to_dict()}")

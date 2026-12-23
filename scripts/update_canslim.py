@@ -162,6 +162,11 @@ def main(bars=None):
         if not OHLC_FILE.exists():
             sys.exit("No Dhan candles cached: keeping the old canslim.js")
         bars = pd.read_pickle(OHLC_FILE)
+    # Dhan's daily history gets the newest day only early next morning: add it from nse-data
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from update_staircase import add_daily_files
+    bars = {t: x for t, x in bars.items() if len(x)}
+    add_daily_files(bars)
     syms = [s for s in perf["d"] if s in bars]
     # RS: IBD-style weighted 12-month performance, ranked 1-99
     raw = {}

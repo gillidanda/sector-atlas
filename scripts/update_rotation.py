@@ -58,6 +58,11 @@ def main(bars=None):
         if not OHLC_FILE.exists():
             sys.exit("No Dhan candles cached: keeping the old rotation.js")
         bars = pd.read_pickle(OHLC_FILE)
+    # Dhan's daily history gets the newest day only early next morning: add it from nse-data
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from update_staircase import add_daily_files
+    bars = {t: x for t, x in bars.items() if x is not None and len(x)}
+    add_daily_files(bars)
     px = closes(bars)
     # trading days with enough stocks (ignore stray dates)
     cnt = px.notna().sum(axis=1)

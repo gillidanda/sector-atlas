@@ -109,6 +109,27 @@ def fetch_all():
     return pd.DataFrame(out).sort_index()
 
 
+def add_latest(px):
+    """Dhan's history gets the newest day only early next morning: take that close from indices.js."""
+    try:
+        from update_indices import INDICES
+        t = (ROOT / "indices.js").read_text(encoding="utf-8")
+        rows = {r["n"]: r for g in json.loads(t[t.index("{"):t.rindex("}") + 1])["g"] for r in g["x"]}
+        by_id = {sid: rows.get(n) for _, n, sid in INDICES}
+        new = {}
+        for name, sid in [(v[0], v[1]) for v in BENCH.values()] + [(s[0], s[1]) for s in SECTORS]:
+            r = by_id.get(sid)
+            if r and r.get("c") and name in px and pd.Timestamp(r["dt"]) > px.index[-1]:
+                new.setdefault(pd.Timestamp(r["dt"]), {})[name] = float(r["c"])
+        for d in sorted(new):
+            if len(new[d]) >= 0.8 * px.shape[1]:
+                px = pd.concat([px, pd.DataFrame([new[d]], index=[d], columns=px.columns, dtype=float)])
+                log(f"Added {d.date()} from indices.js for {len(new[d])} indices")
+    except Exception as e:
+        log(f"Could not add the latest day: {e}")
+    return px
+
+
 # ------------------------------------------------------------------ RRG math
 def rrg(close, bench):
     rs = close / bench
@@ -230,6 +251,8 @@ def main():
     if px.empty or BENCH["n500"][0] not in px:
         sys.exit("No index data: keeping the old orbit.js")
     px = px[px.index.notna()].sort_index()
+    if "--from" not in args:
+        px = add_latest(px)
     px = px.where(px > 0)                      # Dhan sends 0 for some early days
     jump = px.pct_change(fill_method=None).abs() > 0.4
     px = px.mask(jump | jump.shift(-1, fill_value=False))   # drop one-day bad prints

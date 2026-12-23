@@ -6,6 +6,7 @@ Writes data/adr_hist.json: {asOf, dates: [...], adr: {SYM: [value or null per da
 """
 import json
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -21,7 +22,11 @@ def main():
     if not CACHE.exists():
         print("ADR history: no Dhan candle cache, skipped.")
         return
-    bars = pd.read_pickle(CACHE)
+    bars = {t: x for t, x in pd.read_pickle(CACHE).items() if len(x)}
+    # Dhan's daily history gets the newest day only early next morning: add it from nse-data
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from update_staircase import add_daily_files
+    add_daily_files(bars)
     series = {}
     for sym, df in bars.items():
         df = df.dropna(subset=["h", "l", "c"])

@@ -57,6 +57,7 @@ Run:  python scripts/update_watch.py   (needs perf.js for the stock list)
 import json
 import re
 from datetime import datetime, timezone
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -318,6 +319,10 @@ def main():
         data.update(fetch(syms[k:k + BATCH]))
         print(f"  {min(k + BATCH, len(syms))}/{len(syms)}")
     raw = pd.Series([x.index[-1] for x in data.values()]).value_counts().head(4)
+    # Yahoo can drop the newest day for some hours after midnight: add it from nse-data
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from update_staircase import add_daily_files
+    add_daily_files(data)
     print("raw last dates:", {str(k.date()): int(v) for k, v in raw.items()})
     rows, g, as_of = build(data)
     if as_of is None:
@@ -327,10 +332,14 @@ def main():
     if prev and prev.get("asOf") == as_of.strftime("%Y-%m-%d"):
         print("Same session as last run, keeping the old file")
         return
+    if prev and (prev.get("asOf") or "") > as_of.strftime("%Y-%m-%d"):
+        print(f"Data only reaches {as_of.date()}, older than the saved list: keeping the newer file")
+        return
     chk = check_prev(prev, data, as_of)
     hist = (prev or {}).get("hist", [])
     if chk:
-        hist = (hist + [chk])[-30:]
+        hist = hist + [chk]
+    hist = list({(x.get("of"), x.get("on")): x for x in hist}.values())[-30:]   # each session once
     res = {"asOf": as_of.strftime("%Y-%m-%d"),
            "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "n": len(syms), "g": g, "rows": rows, "prev": chk, "hist": hist}
