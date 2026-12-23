@@ -64,7 +64,9 @@
   "ind": "Software & Programming",
   "name": "Cura Technologies",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "I.T",
+  "grp": "Mid-tier IT Services & Digital Engineering"
  },
  "EENERGY": {
   "d": "2026-11-25",
@@ -195,7 +197,9 @@
   "ind": "Electronic Instr. & Controls",
   "name": "Tmc Transformers India",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Industrials",
+  "grp": "Electrical Equipment & T&D"
  },
  "TRAVELPLUS": {
   "d": "2026-12-11",
