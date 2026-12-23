@@ -1126,28 +1126,31 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.ge
 var GV=null,gvObs=null;
 const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)+'&interval=1D';
 var THSEL=null,THGRP=false;   /* theme strip: chosen sub-sector, group-by-theme switch */
-function themeCounts(list,lv){lv=lv||'sub';const L=list.slice(0,100),c={};L.forEach(t=>{const m=TK[t[0]];if(!m)return;const k=m[lv];if(!k||/^others|^new listings|^diversified & others/i.test(k))return;c[k]=(c[k]||0)+1});return {c:Object.entries(c).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),n:L.length,tot:list.length}}
+/* a sub-group belongs to one main sector: the same name in two sectors is two groups */
+function thKey(m,lv){return !m?null:lv==='sub'?m.sec+' § '+m.sub:m[lv]}
+function thName(k){const i=k.indexOf(' § ');return i<0?k:k.slice(i+3)}
+function themeCounts(list,lv){lv=lv||'sub';const L=list,c={};L.forEach(t=>{const m=TK[t[0]];if(!m)return;if(!m[lv]||/^others|^new listings|^diversified & others/i.test(m[lv]))return;const k=thKey(m,lv);c[k]=(c[k]||0)+1});return {c:Object.entries(c).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),n:L.length,tot:list.length}}
 function thSel(){if(!THSEL)return null;const i=THSEL.indexOf('|');return {lv:THSEL.slice(0,i),k:THSEL.slice(i+1)}}
-function themeApply(list){let out=list;if(THGRP){const rs={},rb={};themeCounts(list,'sec').c.forEach(([k],i)=>rs[k]=i);themeCounts(list,'sub').c.forEach(([k],i)=>rb[k]=i);const R=(o,k)=>o[k]==null?999:o[k];out=list.map((t,i)=>[t,i]).sort((x,y)=>{const A=TK[x[0][0]]||{},B=TK[y[0][0]]||{};return R(rs,A.sec)-R(rs,B.sec)||R(rb,A.sub)-R(rb,B.sub)||x[1]-y[1]}).map(x=>x[0])}
- const S=thSel();return S?out.filter(t=>(TK[t[0]]||{})[S.lv]===S.k):out}
-function lvTotals(lv){const mn=state.gmc||0,FD=typeof FUND!=='undefined'?FUND.d:null,t={};Object.keys(TK).forEach(s=>{if(!PD||!PD[s])return;if(mn&&!(FD&&(mcOf(s)||0)>=mn))return;const k=TK[s][lv];t[k]=(t[k]||0)+1});return t}
+function themeApply(list){let out=list;if(THGRP){const rs={},rb={};themeCounts(list,'sec').c.forEach(([k],i)=>rs[k]=i);themeCounts(list,'sub').c.forEach(([k],i)=>rb[k]=i);const R=(o,k)=>o[k]==null?999:o[k];out=list.map((t,i)=>[t,i]).sort((x,y)=>{const A=TK[x[0][0]]||{},B=TK[y[0][0]]||{};return R(rs,A.sec)-R(rs,B.sec)||R(rb,thKey(A,'sub'))-R(rb,thKey(B,'sub'))||x[1]-y[1]}).map(x=>x[0])}
+ const S=thSel();return S?out.filter(t=>thKey(TK[t[0]],S.lv)===S.k):out}
+function lvTotals(lv){const mn=state.gmc||0,FD=typeof FUND!=='undefined'?FUND.d:null,t={};Object.keys(TK).forEach(s=>{if(mn&&!(FD&&(mcOf(s)||0)>=mn))return;const k=thKey(TK[s],lv);t[k]=(t[k]||0)+1});return t}
 function subTotals(){return lvTotals('sub')}
 function thChips(list,lv,max){const {c}=themeCounts(list,lv),TT=lvTotals(lv),word=lv==='sec'?'sector':'industry';
  return c.slice(0,max).map(([k,v])=>{const T=Math.max(TT[k]||v,v),pc=Math.round(v/T*100),hot=v>=3||(v>=2&&pc>=30),id=lv+'|'+k;
-  return '<button type="button" class="thchip'+(hot?' hot':'')+(THSEL===id?' on':'')+'" data-gth="'+esc(id)+'" title="'+v+' of the '+T+' stocks in this '+word+(state.gmc?' (with your Min MCap)':'')+' pass your filters ('+pc+'%). Green = 3 or more stocks, or 2 or more that are at least 30% of the '+word+'.">'+esc(k)+'<b>'+v+'/'+T+'</b><span class="thpc">'+pc+'%</span></button>'}).join('')}
+  return '<button type="button" class="thchip'+(hot?' hot':'')+(THSEL===id?' on':'')+'" data-gth="'+esc(id)+'" title="'+v+' of the '+T+' stocks in this '+word+(state.gmc?' (with your Min MCap)':'')+' pass your filters ('+pc+'%). Green = 3 or more stocks, or 2 or more that are at least 30% of the '+word+'.">'+esc(thName(k))+'<b>'+v+'/'+T+'</b><span class="thpc">'+pc+'%</span></button>'}).join('')}
 function thSubBySec(list){const sec=themeCounts(list,'sec').c,sub=themeCounts(list,'sub').c,S=thSel(),by={};
- sub.forEach(([k])=>{const L=list.find(t=>(TK[t[0]]||{}).sub===k),m=L&&TK[L[0]];if(m)(by[m.sec]=by[m.sec]||[]).push(k)});
+ sub.forEach(([k])=>{const q=k.slice(0,k.indexOf(' § '));(by[q]=by[q]||[]).push(k)});
  let secs=sec.map(x=>x[0]).filter(k=>by[k]);if(S&&S.lv==='sec')secs=secs.filter(k=>k===S.k);
- const html=thChips(list,'sub',99),cell={};html.replace(/<button[\s\S]*?<\/button>/g,b=>{const m=b.match(/data-gth="sub\|([^"]*)"/);if(m)cell[m[1].replace(/&amp;/g,'&')]=b;return b});
+ const html=thChips(list,'sub',999),cell={};html.replace(/<button[\s\S]*?<\/button>/g,b=>{const m=b.match(/data-gth="sub\|([^"]*)"/);if(m)cell[m[1].replace(/&amp;/g,'&')]=b;return b});
  return secs.map(k=>'<span class="thgrp"><span class="thsec">'+esc(k)+':</span>'+by[k].map(x=>cell[x]||'').join('')+'</span>').join('')}
 var THOPEN=null;
 function thSecMenus(list){const sec=themeCounts(list,'sec').c,sub=themeCounts(list,'sub').c,by={};
- sub.forEach(([k])=>{const L=list.find(t=>(TK[t[0]]||{}).sub===k),m=L&&TK[L[0]];if(m)(by[m.sec]=by[m.sec]||[]).push(k)});
- const secHtml=thChips(list,'sec',99),subHtml=thChips(list,'sub',99),cell=(h,lv)=>{const o={};h.replace(/<button[\s\S]*?<\/button>/g,b=>{const m=b.match(new RegExp('data-gth="'+lv+'\\|([^"]*)"'));if(m)o[m[1].replace(/&amp;/g,'&')]=b;return b});return o},SC=cell(secHtml,'sec'),SB=cell(subHtml,'sub');
- return sec.slice(0,12).map(([k])=>{const subs=by[k]||[];return '<span class="thdd'+(THOPEN===k?' open':'')+'">'+(SC[k]||'')+
+ sub.forEach(([k])=>{const q=k.slice(0,k.indexOf(' § '));(by[q]=by[q]||[]).push(k)});
+ const secHtml=thChips(list,'sec',99),subHtml=thChips(list,'sub',999),cell=(h,lv)=>{const o={};h.replace(/<button[\s\S]*?<\/button>/g,b=>{const m=b.match(new RegExp('data-gth="'+lv+'\\|([^"]*)"'));if(m)o[m[1].replace(/&amp;/g,'&')]=b;return b});return o},SC=cell(secHtml,'sec'),SB=cell(subHtml,'sub');
+ return sec.map(([k])=>{const subs=by[k]||[];return '<span class="thdd'+(THOPEN===k?' open':'')+'">'+(SC[k]||'')+
   (subs.length?'<button type="button" class="thcar" data-thdd="'+esc(k)+'" title="Show the sub-groups of '+esc(k)+'">▾ '+subs.length+'</button><span class="thmenu"><span class="thmh">'+esc(k)+' — sub-groups in this scan</span>'+subs.map(x=>SB[x]||'').join('')+'</span>':'')+'</span>'}).join('')}
 function themeStrip(list){const {c,n,tot}=themeCounts(list,'sub');if(!c.length)return '';
- return '<span class="sectag" title="Sectors and industries of the stocks that pass your filters right now (counted in the top 100 of the list). 3/14 = 3 of the 14 stocks there (with your Min MCap) pass. Green = 3 or more stocks, or 2 or more that are at least 30% of the group. Click one to show only its stocks.">Main sectors in this scan — click ▾ for sub-groups ('+(tot>n?'top '+n+' of '+tot:n+' stocks')+'):</span>'+
+ return '<span class="sectag" title="Sectors and industries of the stocks that pass your filters right now. 3/14 = 3 of the 14 stocks there (with your Min MCap) pass. Green = 3 or more stocks, or 2 or more that are at least 30% of the group. Click one to show only its stocks.">Main sectors in this scan — click ▾ for sub-groups ('+(tot>n?'top '+n+' of '+tot:n+' stocks')+'):</span>'+
   thSecMenus(list)+
   (THSEL?'<button type="button" class="thchip" data-gth="">✕ All themes</button>':'')+
   '<label class="sectag" style="cursor:pointer"><input type="checkbox" data-gthg="1"'+(THGRP?' checked':'')+'> Group by theme</label>'}
