@@ -247,6 +247,46 @@ def load_nse(tickers):
     return out
 
 
+SPLITS = {}   # {ticker: [{ex, k, sh0}]}: recent splits/bonuses, saved in perf.js; update_fund.py uses them for share counts
+
+
+def neat_ratio(x):
+    """Split/bonus size as a simple fraction (2, 5, 2.5, 1.5 ...), else None (e.g. a demerger)."""
+    from fractions import Fraction
+    f = Fraction(x).limit_denominator(5)
+    return float(f) if (x >= 1.15 or x <= 0.6) and f and abs(float(f) / x - 1) < 0.005 else None
+
+
+def save_split(t, date, ratio):
+    k, ex = neat_ratio(ratio), date.strftime("%Y-%m-%d")
+    if k and not any(e["ex"] == ex for e in SPLITS.get(t, [])):
+        SPLITS.setdefault(t, []).append({"ex": ex, "k": round(k, 4)})
+        print(f"Split/bonus found: {t} x{k:g} on {ex}")
+
+
+def finish_splits(as_of):
+    """Add the ones saved earlier, note the share count at the time, drop those over 400 days old."""
+    try:
+        t = (ROOT / "perf.js").read_text(encoding="utf-8")
+        old = json.JSONDecoder().raw_decode(t[t.index("{"):])[0].get("splits") or {}
+    except Exception:
+        old = {}
+    try:
+        fund = json.loads((ROOT / "data" / "fund.json").read_text())
+    except Exception:
+        fund = {}
+    cut, out = (as_of - pd.Timedelta(days=400)).strftime("%Y-%m-%d"), {}
+    for s in set(old) | set(SPLITS):
+        ev = {e["ex"]: e for e in SPLITS.get(s, [])}
+        ev.update({e["ex"]: e for e in old.get(s, [])})   # keep the share count noted the first time
+        for e in ev.values():
+            e.setdefault("sh0", (fund.get(s) or {}).get("sh"))
+        keep = [ev[x] for x in sorted(ev) if x >= cut and ev[x]["sh0"]]
+        if keep:
+            out[s] = keep
+    return dict(sorted(out.items()))
+
+
 def merge_nse(got, nse):
     """Put NSE's official closes into the Yahoo series, oldest day first."""
     for date in sorted(nse):
@@ -270,7 +310,12 @@ def merge_nse(got, nse):
                 before = c[c.index < date]
                 if len(before) and prev > 0 and before.index[-1] == prev_day:
                     ratio = prev / float(before.iloc[-1])
-                    if abs(ratio - 1) > 0.03:  # split/bonus today that Yahoo has not applied yet
+                    # On an ex-split/bonus day NSE's PREV_CLOSE is the OLD price. If the history is already
+                    # adjusted (its last close is in line with today's close), scaling it again would be wrong.
+                    done = abs(close / float(before.iloc[-1]) - 1) < abs(close / prev - 1)
+                    if abs(ratio - 1) > 0.03 and done:
+                        save_split(t, date, ratio)
+                    if abs(ratio - 1) > 0.03 and not done:  # split/bonus not applied yet
                         c = c.copy()
                         c[c.index < date] *= ratio
                 c = c.copy()
@@ -343,6 +388,7 @@ def main():
         "since": since,
         "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": len(d),
+        "splits": finish_splits(as_of),
         "d": d,
     }
     (ROOT / "perf.js").write_text(
