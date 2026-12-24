@@ -183,7 +183,9 @@
   "ind": "Medical Equipment & Supplies",
   "name": "Integris Medtech",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "sec": "Healthcare",
+  "grp": "Medical Devices & Consumables"
  },
  "SKCIL": {
   "d": "2026-12-11",
