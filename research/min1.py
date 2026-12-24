@@ -103,6 +103,7 @@ def main():
     import dhan_prices as dp
     import update_perf as up
     cid = os.environ["DHAN_CLIENT_ID"].strip()
+    time.sleep(32 - time.time() % 30)                 # start with a fresh login code
     tok = dp.get_token(cid)
     if not tok:
         sys.exit("No Dhan login")
