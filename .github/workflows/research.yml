@@ -1,0 +1,30 @@
+name: One-time 1-minute study
+on:
+  push:
+    branches: [research-1min]
+permissions:
+  contents: read
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas requests pyotp yfinance
+      - run: python -u research/min1.py
+        env:
+          DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
+          DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
+          DHAN_PIN: ${{ secrets.DHAN_PIN }}
+          DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: out/results.json
+          retention-days: 1
