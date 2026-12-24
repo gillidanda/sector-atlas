@@ -104,6 +104,10 @@ jobs:
         run: python scripts/update_emas.py
         continue-on-error: true
 
+      - name: AVWAP lines (anchored volume-weighted average price)
+        run: python scripts/update_avwap.py
+        continue-on-error: true
+
       - name: Float % (100 minus promoter holding)
         run: python scripts/update_float.py
         continue-on-error: true
@@ -130,7 +134,7 @@ jobs:
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
           # Add each output on its own, so one missing file can't stop the others from being saved
-          for f in perf.js fund.js data/fund.json setups.js watch.js indices.js data/nse_index_hist.json data/adr.json data/adr_hist.json data/emas.json data/float.json \
+          for f in perf.js fund.js data/fund.json setups.js watch.js indices.js data/nse_index_hist.json data/adr.json data/adr_hist.json data/emas.json data/avwap.json data/avwap_days.bin data/splits.json data/float.json \
                    data/index_members.json rotation.js orbit.js canslim.js data/ianapi.json earnings.js \
                    data/earnings_hist.json staircase.js report.js index.html data/nse_seen.json data/new_listings.json nse-data hist; do
             [ -e "$f" ] && git add "$f"
