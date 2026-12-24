@@ -1,4 +1,4 @@
-name: One-time 1-minute study
+name: One-time 1-minute candle files
 on:
   push:
     branches: [research-1min]
@@ -10,14 +10,14 @@ concurrency:
 jobs:
   study:
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q pandas requests pyotp yfinance
-      - run: python -u research/min1.py
+      - run: pip install -q pandas requests pyotp
+      - run: python -u research/candles.py
         env:
           DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
@@ -25,6 +25,6 @@ jobs:
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - uses: actions/upload-artifact@v4
         with:
-          name: results
-          path: out/results.json
+          name: one-minute-candles
+          path: out/
           retention-days: 1
