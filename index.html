@@ -246,6 +246,18 @@ body.railoff .wrap{grid-template-columns:minmax(0,1fr)}body.railoff .rail{displa
 .cst .ixd{font-size:15px;font-weight:700}.cst td,.cst th{padding-left:6px;padding-right:6px}.cst td.tl{white-space:nowrap}
 #qcard table.qp{margin:2px 0 8px}#qcard table.qp th,#qcard table.qp td{text-align:center}
 .gvE table.qp{margin:2px 0 8px}#qcard table.qp th,#qcard table.qp td{text-align:center}
+.rpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 16px}
+.rpc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 16px;min-width:0;contain:inline-size}
+.rpg .rpc{margin:0}.rpc h2{font-size:17px;margin:0 0 4px}.rpc h3{font-size:14px;margin:0;font-weight:600}
+.rpc p{margin:4px 0 0;color:var(--muted);font-size:13px}.rpc p.say{color:inherit;font-weight:600}
+.rpc .big{font-family:var(--display);font-size:32px;line-height:1.15;margin:4px 0;font-variant-numeric:tabular-nums}
+.rpc .g,.rpc p.g{color:var(--up)}.rpc .r,.rpc p.r{color:var(--down)}.rpc .y,.rpc p.y{color:var(--small)}
+.rpc svg{display:block;width:100%;height:auto;margin-top:8px}.rpc svg text{fill:var(--muted);font:11px var(--body)}.rpc svg text.n{fill:var(--ink);font-size:12px}
+.rpc .hit{fill:transparent}.rpc .hit:hover{fill:var(--accent);fill-opacity:.12}
+.rpc .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}.rpc .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.rpc .tw{overflow-x:auto;margin-top:8px}.rpc table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+.rpc th,.rpc td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}.rpc th:first-child,.rpc td:first-child{text-align:left}.rpc th{color:var(--muted);font-size:12px;font-weight:600}
+.rpc td.w{color:var(--muted);text-align:left;min-width:200px}.rpc ul{margin:8px 0 0;padding-left:18px}.rpc li{margin:4px 0}
 </style>
 </head>
 <body>
@@ -282,7 +294,7 @@ const HZ={
   medium:{label:'Medium',main:'m',fast:'m',slow:'q',about:'the last month',tip:'Ranks by 1-month returns. Confirms moves that have lasted.'},
   long:{label:'Long',main:'h',fast:'q',slow:'h',about:'the last 6 months',tip:'Ranks by 6-month returns. The big-picture leaders.'}
 };
-const PAGES=['indices','screener','tradelyf','nextday','setups','canslim','earnings','staircase','rotation','orbit','watchlist','guide','compare'];
+const PAGES=['report','indices','screener','tradelyf','nextday','setups','canslim','earnings','staircase','rotation','orbit','watchlist','guide','compare'];
 const savedHz=store.get('hz','medium');
 const state={sector:null,caps:new Set(['L','M','S']),q:'',open:new Set(),period:(HZ[savedHz]||HZ.medium).main,sort:'o',subsort:'size',gn:10,
   page:'sectors',hz:HZ[savedHz]?savedHz:'medium',flags:new Set(store.get('flags',[])),
@@ -1382,6 +1394,75 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='smc'){GS.mc=Math.max(0,+e.target.value||0)}});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#mktBtn'))mhOpen()});
 
+/* ---------- Market report (report.js, built daily by scripts/update_report.py) ---------- */
+let RPD=null,rpLoading=false;
+function loadRP(){
+  if(RPD||rpLoading)return;rpLoading=true;
+  const sc=document.createElement('script');sc.src='report.js?t='+Date.now();
+  sc.onload=()=>{RPD=typeof REPORT!=='undefined'?REPORT:{err:1};rpLoading=false;if(state.page==='report')render()};
+  sc.onerror=()=>{RPD={err:1};rpLoading=false;if(state.page==='report')render()};
+  document.head.appendChild(sc);
+}
+function reportHTML(){
+  const T='<h1>Market report</h1>';
+  if(!RPD){loadRP();return T+'<p class="empty">Loading…</p>'}
+  if(RPD.err||!RPD.days)return T+'<p class="empty">The market report has not been built yet. It is made with the evening update.</p>';
+  const R=RPD,D=R.days,t=D[D.length-1],y=D[D.length-2],X=R.ix||{},MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dd=(s,l)=>{const a=s.split('-');return +a[2]+' '+MON[a[1]-1]+(l?' '+a[0]:'')};
+  const sg=v=>v==null?'–':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%',cl=v=>v>0?'g':v<0?'r':'',pc=v=>v==null?'–':v.toFixed(1)+'%';
+  const num=(v,k)=>v==null?'–':v.toLocaleString('en-IN',{minimumFractionDigits:k,maximumFractionDigits:k}),td=v=>'<td class="'+cl(v)+'">'+sg(v)+'</td>';
+  const N=(X.main||[]).find(x=>x.n==='Nifty 50');
+  const card=(h,b,c,p)=>'<div class="rpc"><h3>'+h+'</h3><div class="big '+c+'">'+b+'</div>'+p+'</div>';
+  const W=Math.max(300,Math.min(1020,($('#view').clientWidth||800))-34);
+  let h=T+'<p class="lead">How the market closed and how many stocks took part. Close of <b>'+dd(R.asOf,1)+'</b>, updated every evening.</p>';
+  /* indices */
+  const four=(X.main||[]).filter(x=>x.n!=='Nifty 500'&&x.n!=='Nifty Microcap 250').slice(0,4);
+  if(four.length)h+='<div class="rpg">'+four.map(x=>card(esc(x.n),sg(x.d),cl(x.d),'<p>Closed at '+num(x.c,2)+'</p>')).join('')+'</div>';
+  /* in words */
+  const strong=R.secs.filter(s=>s.a[2]>=50),best=(X.sec||[])[0],worst=(X.sec||[])[(X.sec||[]).length-1];
+  h+='<div class="rpc"><h2>What happened</h2><ul>'+
+    (N?'<li>Nifty 50 '+(N.d>0?'rose':N.d<0?'fell':'ended flat')+(N.d?' '+Math.abs(N.d).toFixed(2)+'%':'')+'. It is '+(N.w>0?'up ':'down ')+Math.abs(N.w).toFixed(2)+'% over a week and '+(N.m>0?'up ':'down ')+Math.abs(N.m).toFixed(2)+'% over a month.</li>':'')+
+    '<li>'+num(R.ad[0],0)+' stocks rose and '+num(R.ad[1],0)+' fell. '+t.up4+' rose 4% or more and '+t.dn4+' fell 4% or more.</li>'+
+    (best?'<li>Best sector index: '+esc(best.n)+' '+sg(best.d)+'. Weakest: '+esc(worst.n)+' '+sg(worst.d)+'.</li>':'')+
+    (X.vix?'<li>India VIX, the fear gauge, is at '+X.vix.c.toFixed(2)+' ('+sg(X.vix.d)+' on the day).</li>':'')+
+    (N&&N.a21!=null?'<li><b>Your index rule:</b> Nifty 50 is '+(N.a21?'above':'below')+' its 21-day average, so '+(N.a21?'new breakouts are allowed.':'wait on new breakouts.')+'</li>':'')+'</ul></div>';
+  /* three lights */
+  const c1=t.r5>=2?'g':t.r5>=1?'y':'r',c2=t.a20>=60?'g':t.a20>=40?'y':'r',c3=strong.length>=8?'g':strong.length>=3?'y':'r';
+  h+='<div class="rpg" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+
+    card('1. Buyers or sellers?',t.r5.toFixed(2),c1,'<p class="say '+c1+'">'+(t.r5>=2?'Buyers are strong.':t.r5>=1?'Mixed: neither side in control.':'Sellers are in control.')+'</p><p>Stocks up 4%+ for each stock down 4%+, over 5 days. Above 2 = buyers strong. Below 1 = sellers in control.</p><p>Day before: '+y.r5.toFixed(2)+'</p>')+
+    card('2. Are most stocks rising?',pc(t.a20),c2,'<p class="say '+c2+'">'+(t.a20>=60?'Most stocks are rising.':t.a20>=40?'About half are rising.':t.a20>=15?'Most stocks are falling.':'Washout: almost everything is down.')+'</p><p>Share of stocks above their 20-day average. Above 60% = healthy. Below 40% = weak. Below 15% = often near a bottom.</p><p>Day before: '+pc(y.a20)+'</p>')+
+    card('3. How many sectors are strong?',strong.length,c3,'<p class="say '+c3+'">'+(strong.length>=8?'Broad strength.':strong.length>=3?'Narrow leadership.':'Very narrow leadership.')+(strong.length?' '+strong.slice(0,5).map(s=>esc(s.n)).join(', ')+(strong.length>5?' and '+(strong.length-5)+' more':'')+'.':'')+'</p><p>Sectors with at least half their stocks above the 50-day average, out of '+R.secs.length+'.</p>')+'</div>';
+  /* sector indices today */
+  if((X.sec||[]).length){
+    const r=X.sec,bh=22,H=r.length*bh+8,l=Math.min(200,W*.46),lo=Math.min(0,worst.d),hi=Math.max(0,best.d),x0=l+(lo<0?52:4),x1=W-(hi>0?52:4),x=v=>x0+(v-lo)/((hi-lo)||1)*(x1-x0);
+    h+='<div class="rpc"><h2>Sector indices on the day</h2><p>Change from the close before.</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Change today in each sector index">'+
+      r.map((s,i)=>{const yy=4+i*bh;return '<text class="n" x="0" y="'+(yy+15)+'">'+esc(s.n.replace(/^Nifty /,'').replace('Commercial & Transport Services','Commercial & Transport'))+'</text><rect x="'+Math.min(x(0),x(s.d)).toFixed(1)+'" y="'+(yy+3)+'" width="'+Math.max(1,Math.abs(x(s.d)-x(0))).toFixed(1)+'" height="'+(bh-7)+'" fill="var('+(s.d<0?'--down':'--up')+')"/><text x="'+(x(s.d)+(s.d<0?-5:5)).toFixed(1)+'" y="'+(yy+15)+'" text-anchor="'+(s.d<0?'end':'start')+'">'+sg(s.d)+'</text><rect class="hit" x="0" y="'+yy+'" width="'+W+'" height="'+bh+'"><title>'+esc(s.n)+'\nDay '+sg(s.d)+'\nWeek '+sg(s.w)+'\nMonth '+sg(s.m)+'</title></rect>'}).join('')+'</svg></div>';
+  }
+  /* day charts */
+  const ax=(rows,H,l,xp)=>{const st=Math.ceil(rows.length/Math.max(2,Math.floor((W-l)/75)));return rows.map((r,i)=>(rows.length-1-i)%st?'':'<text x="'+Math.min(W-18,xp(i)).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+dd(r.d)+'</text>').join('')};
+  const grid=(vals,Y,l,f)=>vals.map(v=>'<line x1="'+l+'" x2="'+W+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="var(--line)"/><text x="'+(l-5)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+f(v)+'</text>').join('');
+  const lg=a=>'<div class="lg">'+a.map(k=>'<span><i style="background:'+k[1]+'"></i>'+k[0]+'</span>').join('')+'</div>';
+  {const r=D.slice(-40),H=230,l=34,m=Math.max(50,Math.ceil(Math.max(...r.map(q=>Math.max(q.up4,q.dn4)))/50)*50),Y=v=>10+(m-v)/(2*m)*(H-34),bw=(W-l)/r.length,xp=i=>l+bw*(i+.5);
+   h+='<div class="rpc"><h2>Stocks up 4%+ and down 4%+ each day</h2><p>Big up days show buyers pushing, big down days show sellers. 300+ down in one day is an extreme selloff, often near a short-term bottom.</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Stocks up and down 4 percent or more, last 40 days">'+grid([-m,-m/2,0,m/2,m],Y,l,v=>Math.abs(v))+
+     r.map((q,i)=>'<rect x="'+(xp(i)-bw*.38).toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" y="'+Y(q.up4).toFixed(1)+'" height="'+(Y(0)-Y(q.up4)).toFixed(1)+'" fill="var(--up)"/><rect x="'+(xp(i)-bw*.38).toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" y="'+Y(0).toFixed(1)+'" height="'+(Y(-q.dn4)-Y(0)).toFixed(1)+'" fill="var(--down)"/><rect class="hit" x="'+(l+bw*i).toFixed(1)+'" width="'+bw.toFixed(1)+'" y="0" height="'+(H-20)+'"><title>'+dd(q.d,1)+'\nUp 4%+: '+q.up4+'\nDown 4%+: '+q.dn4+'</title></rect>').join('')+ax(r,H,l,xp)+'</svg>'+lg([['Up 4%+','var(--up)'],['Down 4%+','var(--down)']])+'</div>';}
+  const lines=(title,sub,keys,hi,gv,refs,f)=>{const H=230,l=38,Y=v=>10+(hi-Math.min(v,hi))/hi*(H-34),bw=(W-l)/D.length,xp=i=>l+bw*(i+.5);
+   return '<div class="rpc"><h2>'+title+'</h2><p>'+sub+'</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'">'+grid(gv,Y,l,f)+refs.map(v=>'<line x1="'+l+'" x2="'+W+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--muted)" stroke-dasharray="4 3"/>').join('')+
+     keys.map(k=>'<polyline fill="none" stroke="'+k[2]+'" stroke-width="2" points="'+D.map((q,i)=>q[k[0]]==null?'':xp(i).toFixed(1)+','+Y(q[k[0]]).toFixed(1)).join(' ')+'"/>').join('')+
+     D.map((q,i)=>'<rect class="hit" x="'+(l+bw*i).toFixed(1)+'" width="'+bw.toFixed(1)+'" y="0" height="'+(H-20)+'"><title>'+dd(q.d,1)+keys.map(k=>'\n'+k[1]+': '+(hi===100?pc(q[k[0]]):q[k[0]].toFixed(2))).join('')+'</title></rect>').join('')+ax(D,H,l,xp)+'</svg>'+lg(keys.map(k=>[k[1],k[2]]))+'</div>'};
+  const rh=Math.max(3,Math.ceil(Math.max(...D.map(q=>Math.max(q.r5,q.r10)))));
+  h+=lines('Buying and selling pressure','Above the dashed line at 1, buyers lead. Above 2, buyers are strong.',[['r5','5-day ratio','var(--accent)'],['r10','10-day ratio','var(--small)']],rh,[...Array(rh+1).keys()].filter(v=>rh<=6||v%2===0),[1,2],v=>v);
+  h+=lines('Share of stocks above their averages','The 10 and 20-day lines move first. When they climb above 50% and pull the 50-day line up, a broad rally is under way.',[['a10','Above 10-day','var(--accent)'],['a20','Above 20-day','var(--small)'],['a50','Above 50-day','var(--up)'],['a200','Above 200-day','var(--down)']],100,[0,25,50,75,100],[50],v=>v+'%');
+  /* tables */
+  const row=(n,k,w)=>'<tr><td>'+n+'</td><td class="g">'+R.big[k][0]+'</td><td class="r">'+R.big[k][1]+'</td><td class="w">'+w+'</td></tr>';
+  h+='<div class="rpc"><h2>Bigger moves</h2><div class="tw"><table><thead><tr><th>Measure</th><th>Up</th><th>Down</th><th style="text-align:left">What it means</th></tr></thead><tbody>'+
+    row('25% off the quarter’s low / high','q25','More up than down over 3 months is healthy.')+row('25% in a month','m25','Many up = momentum stocks are working.')+row('50% in a month','m50','A rising count means a hot, speculative market.')+row('13% off the 34-day low / high','d13','The medium-term trend. More down than up = weak.')+'</tbody></table></div></div>';
+  const at=(title,first,rows)=>'<div class="rpc"><h2>'+title+'</h2><div class="tw"><table><thead><tr><th>'+first+'</th><th>Above 10-day</th><th>Above 20-day</th><th>Above 50-day</th><th>Above 200-day</th></tr></thead><tbody>'+rows.map(s=>'<tr><td>'+esc(s.n)+(s.k?' <span class="sectag">'+s.k+'</span>':'')+'</td>'+s.a.map(v=>'<td class="'+(v>=50?'g':'')+'">'+pc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
+  h+=at('Breadth by sector','Sector',R.secs)+at('Breadth by company size','Size',R.caps);
+  if((X.main||[]).length)h+='<div class="rpc"><h2>Main indices</h2><div class="tw"><table><thead><tr><th>Index</th><th>Close</th><th>Day</th><th>1 week</th><th>1 month</th></tr></thead><tbody>'+X.main.map(x=>'<tr><td>'+esc(x.n)+'</td><td>'+num(x.c,2)+'</td>'+td(x.d)+td(x.w)+td(x.m)+'</tr>').join('')+'</tbody></table></div></div>';
+  if((X.mv||[]).length)h+='<div class="rpc"><h2>Nifty 50: top 5 and bottom 5</h2><div class="tw"><table><thead><tr><th>Stock</th><th>Price (₹)</th><th>Day</th></tr></thead><tbody>'+X.mv.map(m=>'<tr><td>'+esc(m[0])+'</td><td>'+num(m[1],2)+'</td>'+td(m[2])+'</tr>').join('')+'</tbody></table></div></div>';
+  return h+'<p class="sectag">Worked out from this site’s own daily closes for '+num(R.n,0)+' stocks, so counts can differ a little from Chartink. A reading of the data, not advice.</p>';
+}
+
 /* ---------- Staircase screener (staircase.js, built daily by scripts/update_staircase.py) ---------- */
 let STD=null,stLoading=false;
 function loadST(){
@@ -1532,7 +1613,7 @@ function secTotal(sec){return sec.s.reduce((a,y)=>a+y.x.length,0)}
 
 function buildNav(){
   const nav=$('#nav');nav.innerHTML='';
-  [['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['staircase','Staircase'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
+  [['report','Market report'],['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['staircase','Staircase'],['rotation','Rotation map'],['orbit','Sector orbit'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
@@ -1602,7 +1683,7 @@ function render(){
   document.querySelectorAll('#hz button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hz===state.hz)));
   const wl=$('#wlc');if(wl)wl.textContent=state.flags.size||'';
   const view=$('#view');
-  const pages={indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,staircase:staircaseHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
+  const pages={report:reportHTML,indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,staircase:staircaseHTML,orbit:orbitHTML,guide:guideHTML,compare:compareHTML};
   if(pages[state.page]){view.innerHTML=pages[state.page]();return}
   const secs=state.sector?DATA.filter(s=>slug(s.n)===state.sector):DATA;
   const q=state.q;
