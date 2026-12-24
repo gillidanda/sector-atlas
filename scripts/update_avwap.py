@@ -14,7 +14,8 @@ closes kept in nse-data with Dhan's corrected history, and from the "splits" lis
 
 Candles: the Dhan history cached by update_perf.py (RUNNER_TEMP/dhan_ohlc.pkl) plus the newest days from nse-data.
 Writes data/avwap.json: {asOf, lines, a: {SYM: [close, [line values], [days since the anchor],
-  [days since the close crossed above the line, null if not in the last 5 days], 5-day average, the day before's]},
+  [days since the close crossed above the line, null if not in the last 5 days], 5-day average, the day before's,
+  50-day average (null if under 50 days)]},
   days: the last 300 trading days}.
 Writes data/avwap_days.bin for the "Your date" row: the line from EVERY one of those days, per stock in the order of
 "a". First uint16 line / close * 10000 (0 = none; each value stored as the change from the day before it, which
@@ -171,7 +172,8 @@ def analyse(df, days):
     for x in range(min(CROSS, n - 1) - 1, -1, -1):
         i = n - 1 - x
         ago[(c[i] > lines(i)) & (c[i - 1] <= lines(i - 1))] = x
-    row = [round(c[-1], 2), vals, ages, cross, round(c[-5:].mean(), 2), round(c[-6:-1].mean(), 2)]
+    row = [round(c[-1], 2), vals, ages, cross, round(c[-5:].mean(), 2), round(c[-6:-1].mean(), 2),
+           round(c[-50:].mean(), 2) if n >= 50 else None]
     return row, np.diff(rel, prepend=np.uint16(0)), ago
 
 
