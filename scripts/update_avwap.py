@@ -15,7 +15,9 @@ closes kept in nse-data with Dhan's corrected history, and from the "splits" lis
 Candles: the Dhan history cached by update_perf.py (RUNNER_TEMP/dhan_ohlc.pkl) plus the newest days from nse-data.
 Writes data/avwap.json: {asOf, lines, a: {SYM: [close, [line values], [days since the anchor],
   [days since the close crossed above the line, null if not in the last 5 days], 5-day average, the day before's,
-  50-day average (null if under 50 days)]},
+  50-day average, 10-day average, 20-day average (null if there are too few days),
+  [is it sloping up? 1/0, null if unknown: ytd, apr, hi, lo, gap, 5-, 10-, 20-, 50-day average]]},
+  Slope = against 5 trading days ago, but against the day before for the 5-day average (like the indicator's colour).
   days: the last 300 trading days}.
 Writes data/avwap_days.bin for the "Your date" row: the line from EVERY one of those days, per stock in the order of
 "a". First uint16 line / close * 10000 (0 = none; each value stored as the change from the day before it, which
@@ -138,11 +140,11 @@ def analyse(df, days):
     g = g[g >= s]
     start["gap"] = int(g[-1]) if len(g) else None
 
-    vals, ages, cross = [], [], []
+    vals, ages, cross, rise = [], [], [], []
     for k in LINES:
         a = start[k]
         if a is None or cv[n] - cv[a] <= 0:
-            vals.append(None), ages.append(None), cross.append(None)
+            vals.append(None), ages.append(None), cross.append(None), rise.append(None)
             continue
 
         def line(i):
@@ -151,6 +153,8 @@ def analyse(df, days):
 
         vals.append(round(line(n - 1), 2))
         ages.append(n - 1 - a)
+        old = line(n - 6) if a <= n - 6 else None
+        rise.append(None if old is None else int(line(n - 1) > old))
         x = None
         for i in range(n - 1, max(a, n - 1 - CROSS), -1):
             now, before = line(i), line(i - 1)
@@ -173,7 +177,10 @@ def analyse(df, days):
         i = n - 1 - x
         ago[(c[i] > lines(i)) & (c[i - 1] <= lines(i - 1))] = x
     row = [round(c[-1], 2), vals, ages, cross, round(c[-5:].mean(), 2), round(c[-6:-1].mean(), 2),
-           round(c[-50:].mean(), 2) if n >= 50 else None]
+           round(c[-50:].mean(), 2) if n >= 50 else None,
+           round(c[-10:].mean(), 2) if n >= 10 else None, round(c[-20:].mean(), 2) if n >= 20 else None,
+           rise + [int(c[-5:].mean() >= c[-6:-1].mean()) if n >= 6 else None] +
+           [int(c[-w:].mean() > c[-w - 5:-5].mean()) if n >= w + 5 else None for w in (10, 20, 50)]]
     return row, np.diff(rel, prepend=np.uint16(0)), ago
 
 
