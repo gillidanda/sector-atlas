@@ -1,9 +1,14 @@
-"""Price ranges of the last 1 to 52 weeks (a week = 5 trading days), for the site's range filter and "4-week range" page.
+"""Price ranges of the last 1 to 260 trading days, for the site's range filter and "4-week range" page.
 
-data/weeks.json   {asOf, d:{SYM:[width % for 1, 2, 3 ... weeks]}}: highest high / lowest low - 1, every stock.
-data/ranges.json  {asOf, d:{SYM:{l:[lows], h:[highs], v, u:{weeks:[ago, low, high]}}}}: only stocks with close above the
-                  100- and 200-day EMA and the 100 above the 200 (from data/emas.json). v = 5-day / 50-day volume.
-                  u = closed above its earlier range of that many weeks in the last 3 days, and is still above it.
+A range only changes on the days that set a new high or low, so each list holds just those steps, as pairs:
+[days, value, days, value, ...]. The value for N days is the one at the last step with days <= N.
+
+data/days.json    {asOf, d:{SYM:[history, days, width %, ...]}}: highest high / lowest low - 1, every stock.
+                  history = how many days the stock has (at most 260).
+data/ranges.json  {asOf, d:{SYM:{n, l:[lows], h:[highs], v, u:[[ago, max days, [lows], [highs]], ...]}}}: only stocks with
+                  close above the 100- and 200-day EMA and the 100 above the 200 (from data/emas.json).
+                  n = history, v = 5-day / 50-day volume. u = closed above its earlier range (of 1 to "max days" days)
+                  in the last 3 days, and is still above it; oldest breakout first.
 
 Candles: the Dhan history cached by update_perf.py (RUNNER_TEMP/dhan_ohlc.pkl) plus the newest days from nse-data.
 Local test: python scripts/update_ranges.py --pkl bars.pkl
@@ -21,25 +26,34 @@ from update_staircase import add_daily_files
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_ohlc.pkl"
 OUT = ROOT / "data" / "ranges.json"
-WEEKS = ROOT / "data" / "weeks.json"    # for the "Range: last N weeks" filter
-MAX_WEEKS = 52
+DAYS = ROOT / "data" / "days.json"    # for the "Range: last N days" filter
+MAX_DAYS = 260
 
 
 def boxes(x):
-    """Lowest low and highest high of the last 1, 2, 3 ... weeks; stops where the stock's history stops."""
-    n = min(len(x) // 5, MAX_WEEKS) * 5
-    lo = np.minimum.accumulate(x["l"].to_numpy(float)[::-1][:n])[4::5]
-    hi = np.maximum.accumulate(x["h"].to_numpy(float)[::-1][:n])[4::5]
-    return lo, hi
+    """Lowest low and highest high of the last 1, 2, 3 ... days."""
+    return (np.minimum.accumulate(x["l"].to_numpy(float)[::-1][:MAX_DAYS]),
+            np.maximum.accumulate(x["h"].to_numpy(float)[::-1][:MAX_DAYS]))
+
+
+def steps(a, digits):
+    out, last = [], None
+    for i, v in enumerate(a):
+        v = round(float(v), digits)
+        if v != last:
+            out += [i + 1, v]
+            last = v
+    return out
 
 
 def breakouts(x):
-    c, out = x["c"].to_numpy(float), {}
-    for k in (1, 2, 3):                                  # the oldest breakout wins
-        if len(x) > k + 5:
-            for i, (lo, hi) in enumerate(zip(*boxes(x.iloc[:-k]))):
-                if c[-k] > hi and c[-1] > hi:
-                    out[str(i + 1)] = [k - 1, round(lo, 2), round(hi, 2)]
+    c, out = x["c"].to_numpy(float), []
+    for k in (3, 2, 1):
+        if len(x) > k:
+            lo, hi = boxes(x.iloc[:-k])
+            n = int(np.searchsorted(hi, min(c[-k], c[-1])))    # hi only rises, so 1 ... n days are all broken
+            if n:
+                out.append([k - 1, n, steps(lo[:n], 2), steps(hi[:n], 2)])
     return out
 
 
@@ -48,27 +62,27 @@ def main(bars):
     add_daily_files(bars)
     asof = max(x.index[-1] for x in bars.values())
     emas = json.loads((ROOT / "data" / "emas.json").read_text(encoding="utf-8"))["e"]
-    out, seen, weeks = {}, 0, {}
+    out, seen, days = {}, 0, {}
     for s, x in sorted(bars.items()):
         if x.index[-1] != asof:
             continue
         x = x.dropna(subset=["o", "h", "l", "c"])
         x = x[(x[["o", "h", "l", "c"]] > 0).all(axis=1)]
         lo, hi = boxes(x)
-        weeks[s] = [round(float(v), 1) for v in (hi / lo - 1) * 100]
+        days[s] = [len(lo)] + steps((hi / lo - 1) * 100, 1)
         e = emas.get(s)
         if not e or len(e) < 6 or None in (e[4], e[5]):
             continue
         seen += 1
         if not (e[0] > e[4] > e[5]):
             continue
-        out[s] = {"l": [round(float(v), 2) for v in lo], "h": [round(float(v), 2) for v in hi],
+        out[s] = {"n": len(lo), "l": steps(lo, 2), "h": steps(hi, 2),
                   "v": round(float(x["v"].iloc[-5:].mean() / max(x["v"].iloc[-50:].mean(), 1)), 2), "u": breakouts(x)}
     if seen < 500:
         sys.exit(f"Ranges: only {seen} stocks, keeping the old file")
     OUT.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": out}, separators=(",", ":")), encoding="utf-8")
-    WEEKS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": weeks}, separators=(",", ":")), encoding="utf-8")
-    print(f"Range by week: {len(weeks)} stocks")
+    DAYS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": days}, separators=(",", ":")), encoding="utf-8")
+    print(f"Range by day: {len(days)} stocks")
     print(f"Range page: {len(out)} stocks above their 100 and 200 EMA, as of {asof:%Y-%m-%d}")
 
 
