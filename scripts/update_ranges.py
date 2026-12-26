@@ -1,10 +1,11 @@
-"""Price ranges of the last 1 to 260 trading days, for the site's range filter and "4-week range" page.
+"""Price ranges of the last 1, 2, 3 ... trading days, as far back as the candles go, for the site's range filter and "4-week range" page.
 
 A range only changes on the days that set a new high or low, so each list holds just those steps, as pairs:
 [days, value, days, value, ...]. The value for N days is the one at the last step with days <= N.
 
 data/days.json    {asOf, d:{SYM:[history, days, width %, ...]}}: highest high / lowest low - 1, every stock.
-                  history = how many days the stock has (at most 260).
+                  history = how many days the stock has.
+                  Both files also have max: the longest range that can be asked for (most stocks go back that far).
 data/ranges.json  {asOf, d:{SYM:{n, l:[lows], h:[highs], v, u:[[ago, max days, [lows], [highs]], ...]}}}: only stocks with
                   close above the 100- and 200-day EMA and the 100 above the 200 (from data/emas.json).
                   n = history, v = 5-day / 50-day volume. u = closed above its earlier range (of 1 to "max days" days)
@@ -27,13 +28,12 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_ohlc.pkl"
 OUT = ROOT / "data" / "ranges.json"
 DAYS = ROOT / "data" / "days.json"    # for the "Range: last N days" filter
-MAX_DAYS = 260
 
 
 def boxes(x):
     """Lowest low and highest high of the last 1, 2, 3 ... days."""
-    return (np.minimum.accumulate(x["l"].to_numpy(float)[::-1][:MAX_DAYS]),
-            np.maximum.accumulate(x["h"].to_numpy(float)[::-1][:MAX_DAYS]))
+    return (np.minimum.accumulate(x["l"].to_numpy(float)[::-1]),
+            np.maximum.accumulate(x["h"].to_numpy(float)[::-1]))
 
 
 def steps(a, digits):
@@ -78,10 +78,11 @@ def main(bars):
             continue
         out[s] = {"n": len(lo), "l": steps(lo, 2), "h": steps(hi, 2),
                   "v": round(float(x["v"].iloc[-5:].mean() / max(x["v"].iloc[-50:].mean(), 1)), 2), "u": breakouts(x)}
+    longest = int(np.median([d[0] for d in days.values()]) - 10) if days else 0
     if seen < 500:
         sys.exit(f"Ranges: only {seen} stocks, keeping the old file")
-    OUT.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": out}, separators=(",", ":")), encoding="utf-8")
-    DAYS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": days}, separators=(",", ":")), encoding="utf-8")
+    OUT.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "max": longest, "d": out}, separators=(",", ":")), encoding="utf-8")
+    DAYS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "max": longest, "d": days}, separators=(",", ":")), encoding="utf-8")
     print(f"Range by day: {len(days)} stocks")
     print(f"Range page: {len(out)} stocks above their 100 and 200 EMA, as of {asof:%Y-%m-%d}")
 
