@@ -474,7 +474,7 @@ function gainersHTML(pool){
   const R=rateMap(H().main),gmin=state.gmc||0;
   if(gmin&&typeof FUND==='undefined')loadFundOnce(()=>render());
   const FD=typeof FUND!=='undefined'?FUND.d:null,gmc=s=>{const f=FD&&FD[s],p=PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
-  const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&scrOk(t[0],k)&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
+  const all=pool.filter(t=>PD[t[0]]&&PD[t[0]][k]!=null&&scrOk(t[0],k)&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0])&&(!gmin||(FD&&(gmc(t[0])||0)>=gmin))).sort((a,b)=>PD[b[0]][k]-PD[a[0]][k]);
   {const S=thSel();if(S&&!pool.some(t=>thKey(TK[t[0]],S.lv)===S.k))THSEL=null}
   const strip=themeStrip(all),shown=themeApply(all),rows=shown.slice(0,state.gn);
   GV=gmin&&!FD?null:{k,all};
@@ -1183,7 +1183,7 @@ function gvFill(reset){
   if(sec){
     k=GS.k;const FD=typeof FUND!=='undefined'?FUND.d:null;
     const isRg=GS.sec==='rg:list';if(GS.mc&&!isRg&&!FD)loadFundOnce(()=>gvFill(true));
-    all=gsStocks(sec).filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&(!GS.mc||(FD&&(mcOf(t[0])||0)>=GS.mc))).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k));
+    all=gsStocks(sec).filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0])&&(!GS.mc||(FD&&(mcOf(t[0])||0)>=GS.mc))).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k));
     if(GS.mc&&!FD)all=[];
     if(isRg){all=rgPick(gsStocks(sec),k);var thAll=all;all=themeApply(all)}
     n=Math.min(GS.n,all.length);
@@ -1191,7 +1191,7 @@ function gvFill(reset){
       (isRg?rgBox():'<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>')+adrBox()+
       '<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div>'+(isRg?'<div class="gvth" style="padding:4px 14px 0"></div>':'')+'<div class="gvg"></div><div class="gvf"></div>';
   }else{
-    k=state.period;all=(GV&&GV.k===k?GV.all:[]).filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0]));var thAll=all;all=themeApply(all);n=Math.min(state.gn,all.length);headHTML=null;
+    k=state.period;all=(GV&&GV.k===k?GV.all:[]).filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0]));var thAll=all;all=themeApply(all);n=Math.min(state.gn,all.length);headHTML=null;
   }
   if(reset||!ov.querySelector('.gvg')){
     ov.innerHTML=headHTML||'<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
@@ -1321,11 +1321,18 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
 
 /* Sector performance: with "Grid view" switched on, clicking a sector opens all its stocks as charts
    (ranked by the column the table is sorted by; Strength sorts them by Overall). Off = the normal sector page. */
-var GS={on:false,sec:null,k:'o',n:10,mc:0,alo:null,ahi:null,rlo:null,rhi:null,dh:null,flo:null,em:{},emOpen:false,cust:[{a:'',b:''},{a:'',b:''}]};
+var GS={on:false,sec:null,k:'o',n:10,mc:0,alo:null,ahi:null,rlo:null,rhi:null,dh:null,flo:null,rw:null,rp:null,em:{},emOpen:false,cust:[{a:'',b:''},{a:'',b:''}]};
 var EMA=null, EMAW=null;   /* daily [close,e10,e20,e50,e100,e200]; weekly [weekClose,e9,e20,e50,e150]; from data/emas.json (built nightly) */
 const EMA_DAILY=[['d_c10','Close > 10',(c,e)=>c>e[0]],['d_c20','Close > 20',(c,e)=>c>e[1]],['d_c50','Close > 50',(c,e)=>c>e[2]],['d_c100','Close > 100',(c,e)=>c>e[3]],['d_c200','Close > 200',(c,e)=>c>e[4]],['d_p1020','10 > 20',(c,e)=>e[0]>e[1]],['d_p2050','20 > 50',(c,e)=>e[1]>e[2]],['d_p50100','50 > 100',(c,e)=>e[2]>e[3]],['d_p100200','100 > 200',(c,e)=>e[3]>e[4]],['d_p50200','50 > 200',(c,e)=>e[2]>e[4]],['d_stack','10 > 20 > 50 > 100 > 200',(c,e)=>e[0]>e[1]&&e[1]>e[2]&&e[2]>e[3]&&e[3]>e[4]]];
 const EMA_WEEKLY=[['w_c9','Close > 9 wk',(c,e)=>c>e[0]],['w_c20','Close > 20 wk',(c,e)=>c>e[1]],['w_c50','Close > 50 wk',(c,e)=>c>e[2]],['w_p920','9 > 20 wk',(c,e)=>e[0]>e[1]],['w_p2050','20 > 50 wk',(c,e)=>e[1]>e[2]],['w_stack','9 > 20 > 50 wk',(c,e)=>e[0]>e[1]&&e[1]>e[2]]];
 var FLO=null;   /* free float %, from data/float.json (built nightly) */
+/* "Range" filter: highest high to lowest low over the last N weeks (5 trading days each), from data/weeks.json; needs both boxes */
+var RWD=null,RWL='';
+function rwOn(){return GS.rw!=null&&GS.rp!=null}
+function rwLoad(){if(RWD||RWL==='…')return;RWL='…';const done=()=>{const ov=document.getElementById('gvPop');render();if(ov&&ov.querySelector('.gvg'))gvFill(true)};
+ fetch('data/weeks.json?d='+new Date().toISOString().slice(0,13)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{RWD=j.d;RWL='';done()}).catch(()=>{RWL='could not load, refresh the page';done()})}
+function rwOk(s){if(!rwOn())return true;if(!RWD)return false;const a=RWD[s],v=a&&a[GS.rw-1];return v!=null&&v<=GS.rp}
+function rwBox(){const v=x=>x==null?'':x;return '<label class="sectag" title="Stocks whose highest and lowest price of the last so many weeks are not more than this % apart. Fill both boxes; clear either one to switch it off.">Range: last <input id="gvrw" type="number" min="1" max="52" step="1" placeholder="any" value="'+v(GS.rw)+'" style="width:52px" aria-label="Number of weeks"> weeks, not more than <input id="gvrp" type="number" min="0" step="any" placeholder="any" value="'+v(GS.rp)+'" style="width:58px" aria-label="Range percent"> %'+(rwOn()&&RWL?' <i>('+(RWL==='…'?'loading…':RWL)+')</i>':'')+'</label>'}
 function floOk(s){if(GS.flo==null)return true;if(!FLO)return true;const v=FLO[s];return v!=null&&v<=GS.flo}
 function dhOk(s){if(GS.dh==null)return true;const v=PD[s]&&PD[s].dh;return v!=null&&v>=-GS.dh}
 const EMA_OPTS=[['','none'],['close','Close (daily)'],['wclose','Close (weekly)'],['d10','10 EMA (daily)'],['d20','20 EMA (daily)'],['d50','50 EMA (daily)'],['d100','100 EMA (daily)'],['d200','200 EMA (daily)'],['w9','9 EMA (weekly)'],['w20','20 EMA (weekly)'],['w50','50 EMA (weekly)']];
@@ -1360,7 +1367,7 @@ function pfPanelHTML(){const v=x=>x==null?'':x;
 function pfToggle(){GS.pfOpen=!GS.pfOpen;const p=document.getElementById('gvpfpanel');if(p)p.remove();if(GS.pfOpen)document.body.insertAdjacentHTML('beforeend',pfPanelHTML())}
 document.addEventListener('input',e=>{const eid=e.target&&e.target.id;if(!eid||!eid.startsWith('gvpf-'))return;const [,k,f]=eid.split('-');const t=e.target.value.trim(),n=parseFloat(t);PF[k][f]=(t===''||isNaN(n))?null:n;clearTimeout(pfT);pfT=setTimeout(pfRefresh,300)});var pfT=null;
 function scrRefresh(e){GS.n=10;state.gn=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg')){if(!(e&&e.target&&e.target.closest&&e.target.closest('#gvPop')&&/^gvem-/.test(e.target.id)))gvFill(true);const b=document.querySelector('[data-emabtn]');if(b)b.outerHTML=emaBtn()}}
-function pfRefresh(){GS.n=10;state.gn=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);const b=document.querySelector('[data-pfbtn]');if(b)b.outerHTML=pfBtn();const c=document.getElementById('gvpfcount');if(c&&typeof GV!=='undefined'&&GV&&GV.all){const k=GV.k;c.textContent=GV.all.filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])).length+' stocks match'}}
+function pfRefresh(){GS.n=10;state.gn=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);const b=document.querySelector('[data-pfbtn]');if(b)b.outerHTML=pfBtn();const c=document.getElementById('gvpfcount');if(c&&typeof GV!=='undefined'&&GV&&GV.all){const k=GV.k;c.textContent=GV.all.filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0])).length+' stocks match'}}
 /* ---------- 4-week range page (data/ranges.json, built daily by scripts/update_ranges.py) ---------- */
 var RGD=null,RGM={},RGL=false;
 var RGC={st:'in',k:'rg',w:10,mc:1000};
@@ -1376,7 +1383,7 @@ function rgTxt(s){const r=RGM[s];if(!r)return '';const n=v=>'₹'+v.toLocaleStri
  if(r.vol<=.7)t.push('quiet volume');if(r.pre>=15)t.push('up '+r.pre+'% in the 8 weeks before');
  return '<span style="display:inline-block;margin-right:10px;white-space:nowrap">Range <b style="font-size:inherit">'+n(r.lo)+' – '+n(r.hi)+'</b> ('+r.w.toFixed(1)+'% wide)</span> <span title="Where the price is inside its range: left = bottom, right = top" style="display:inline-block;position:relative;width:90px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:8px"><i style="position:absolute;top:-3px;left:calc('+p+'% - 5px);width:11px;height:11px;border-radius:50%;background:var('+(r.st==='up'||r.pos>=75?'--up':r.pos<=25?'--down':'--muted')+')"></i></span> <span>'+
  (r.st==='up'?'<b style="font-size:inherit;color:var(--up)">broke out '+(r.ago===0?'today':r.ago===1?'1 day ago':r.ago+' days ago')+'</b>':r.pos>=75?'near the top':r.pos<=25?'near the bottom':'in the middle')+(t.length?' · '+t.join(' · '):'')+'</span>'}
-function rgPick(pool,k){return pool.filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k))}
+function rgPick(pool,k){return pool.filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0])).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k))}
 function rgBox(){return '<label class="sectag" title="How far apart the highest and lowest price of the range may be. Empty = up to 20%.">Range not wider than <input id="rg-w" type="number" min="0" step="any" placeholder="any" value="'+(RGC.w==null?'':RGC.w)+'" style="width:56px"> %</label>'+
  '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Empty = all.">Min MCap ₹ <input id="rg-mc" type="number" min="0" step="100" placeholder="any" value="'+(RGC.mc||'')+'" style="width:80px"> cr</label>'}
 function rangeHTML(){
@@ -1414,7 +1421,7 @@ var SCR={max:null,min:null};   /* screener: max gain allowed (%), max fall allow
 function scrOk(s,k){if(k==='rg')return true;if(SCR.max==null&&SCR.min==null)return true;const v=PD[s]&&PD[s][k];if(v==null)return false;return(SCR.max==null||v<=SCR.max)&&(SCR.min==null||v>=-SCR.min)}
 function scrBox(){const v=x=>x==null?'':x;return '<div class="scr" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 2px"><span class="sectag"><b>Screener</b></span><label class="sectag" title="Hide stocks that rose more than this in the chosen period">Gain up to <input id="scmax" type="number" min="0" max="500" step="5" placeholder="any" value="'+v(SCR.max)+'" style="width:64px"> %</label><label class="sectag" title="Hide stocks that fell more than this in the chosen period">Fall no more than <input id="scmin" type="number" step="any" placeholder="any" value="'+v(SCR.min)+'" style="width:64px"> %</label>'+adrBox()+'</div>'}
 function adrOk(s){if(!ADR||(GS.alo==null&&GS.ahi==null))return true;const a=ADR&&ADR[s];if(a==null)return false;return(GS.alo==null||a>=GS.alo)&&(GS.ahi==null||a<=GS.ahi)}
-function adrBox(){return emaBtn()+pfBtn()+'<label class="sectag" title="Free float = 100% minus promoter holding. Shows stocks with float not more than this %.">Float % not more than <input id="gvflo" type="number" min="0" max="100" step="any" placeholder="any" value="'+(GS.flo==null?'':GS.flo)+'" style="width:58px"> %</label>'+'<label class="sectag" title="Distance from the 52-week high. Shows stocks that have fallen no more than this % from their high (e.g. 10 = within 10% of the high).">Within <input id="gvdh" type="number" min="0" max="100" step="any" placeholder="any" value="'+(GS.dh==null?'':GS.dh)+'" style="width:58px"> % of 52-week high</label>'+'<label class="sectag" title="Average daily range over the last 20 trading days, in % of price. Shows only stocks in this range.">ADR % <input id="gvalo" type="number" min="0" max="50" step="0.5" placeholder="any" value="'+(GS.alo==null?'':GS.alo)+'" style="width:58px"> to <input id="gvahi" type="number" min="0" max="50" step="0.5" placeholder="any" value="'+(GS.ahi==null?'':GS.ahi)+'" style="width:58px"> %</label>'}
+function adrBox(){return emaBtn()+pfBtn()+rwBox()+'<label class="sectag" title="Free float = 100% minus promoter holding. Shows stocks with float not more than this %.">Float % not more than <input id="gvflo" type="number" min="0" max="100" step="any" placeholder="any" value="'+(GS.flo==null?'':GS.flo)+'" style="width:58px"> %</label>'+'<label class="sectag" title="Distance from the 52-week high. Shows stocks that have fallen no more than this % from their high (e.g. 10 = within 10% of the high).">Within <input id="gvdh" type="number" min="0" max="100" step="any" placeholder="any" value="'+(GS.dh==null?'':GS.dh)+'" style="width:58px"> % of 52-week high</label>'+'<label class="sectag" title="Average daily range over the last 20 trading days, in % of price. Shows only stocks in this range.">ADR % <input id="gvalo" type="number" min="0" max="50" step="0.5" placeholder="any" value="'+(GS.alo==null?'':GS.alo)+'" style="width:58px"> to <input id="gvahi" type="number" min="0" max="50" step="0.5" placeholder="any" value="'+(GS.ahi==null?'':GS.ahi)+'" style="width:58px"> %</label>'}
 fetch('data/adr.json?d='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(j=>{ADR=j.adr||null;const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true)}).catch(()=>{});
 fetch('data/float.json?d='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(j=>{FLO=j.f||null;const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);else render()}).catch(()=>{});
 fetch('data/emas.json?d='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(j=>{EMA=j.e||null;EMAW=j.w||null;const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);else render()}).catch(()=>{});
@@ -1853,7 +1860,7 @@ function fromHash(){
 }
 window.addEventListener('hashchange',fromHash);
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='ermc'){state.ermc=Math.max(0,+e.target.value||0);state.ern=300;render()}});
-document.addEventListener('change',e=>{const eid=e.target&&e.target.id;if(eid&&eid.startsWith('gvpf-'))return;if(eid==='gvflo'){GS.flo=e.target.value.trim()===''?null:Math.max(0,+e.target.value);scrRefresh(e);return}if(eid==='gvdh'){if(e.target.closest('#gvPop'))return;GS.dh=e.target.value.trim()===''?null:Math.max(0,+e.target.value);scrRefresh(e);return}
+document.addEventListener('change',e=>{const eid=e.target&&e.target.id;if(eid&&eid.startsWith('gvpf-'))return;if(eid==='gvrw'||eid==='gvrp'){const n=parseFloat(e.target.value);if(eid==='gvrw')GS.rw=isNaN(n)?null:Math.min(52,Math.max(1,Math.round(n)));else GS.rp=isNaN(n)?null:Math.abs(n);if(rwOn())rwLoad();scrRefresh(e);return}if(eid==='gvflo'){GS.flo=e.target.value.trim()===''?null:Math.max(0,+e.target.value);scrRefresh(e);return}if(eid==='gvdh'){if(e.target.closest('#gvPop'))return;GS.dh=e.target.value.trim()===''?null:Math.max(0,+e.target.value);scrRefresh(e);return}
   if(eid&&/^gvc[ab][01]$/.test(eid)){GS.cust[+eid[4]][eid[3]]=e.target.value;scrRefresh(e);return}if(eid&&eid.startsWith('gvem-')){GS.em[eid.slice(5)]=e.target.checked;scrRefresh(e);return}
   if(e.target&&e.target.id==='stmc'){state.stmc=Math.max(0,+e.target.value||0);render()}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='gmc'){state.gmc=Math.max(0,+e.target.value||0);state.gn=10;render();return}

@@ -23,6 +23,7 @@ from update_staircase import add_daily_files
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_ohlc.pkl"
 OUT = ROOT / "data" / "ranges.json"
+WEEKS = ROOT / "data" / "weeks.json"    # for the "Range: last N weeks" filter
 DAYS = 20
 MAX_WIDTH = 20.0
 DRIFT = 0.35
@@ -60,26 +61,40 @@ def analyse(x):
             "vol": round(float(x["v"].iloc[-5:].mean() / x["v"].iloc[-50:].mean()), 2)}
 
 
+def by_week(x):
+    """Width % of the last 1, 2, 3 … 52 weeks (5 trading days each); stops where the stock's history stops."""
+    n = min(len(x) // 5, 52)
+    hi = np.maximum.accumulate(x["h"].to_numpy(float)[::-1][:n * 5])[4::5]
+    lo = np.minimum.accumulate(x["l"].to_numpy(float)[::-1][:n * 5])[4::5]
+    return [round(float(v), 1) for v in (hi / lo - 1) * 100]
+
+
 def main(bars):
     bars = {s: x for s, x in bars.items() if len(x)}
     add_daily_files(bars)
     asof = max(x.index[-1] for x in bars.values())
     emas = json.loads((ROOT / "data" / "emas.json").read_text(encoding="utf-8"))["e"]
-    out, seen = [], 0
+    out, seen, weeks = [], 0, {}
     for s, x in sorted(bars.items()):
+        if x.index[-1] != asof:
+            continue
+        x = x.dropna(subset=["o", "h", "l", "c"])
+        x = x[(x[["o", "h", "l", "c"]] > 0).all(axis=1)]
+        weeks[s] = by_week(x)
         e = emas.get(s)
-        if not e or len(e) < 6 or None in (e[4], e[5]) or x.index[-1] != asof:
+        if not e or len(e) < 6 or None in (e[4], e[5]):
             continue
         seen += 1
         if not (e[0] > e[4] > e[5]):
             continue
-        x = x.dropna(subset=["o", "h", "l", "c"])
-        r = analyse(x[(x[["o", "h", "l", "c"]] > 0).all(axis=1)])
+        r = analyse(x)
         if r:
             out.append({"s": s, **r})
     if seen < 500:
         sys.exit(f"Ranges: only {seen} stocks, keeping the old file")
     OUT.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": out}, separators=(",", ":")), encoding="utf-8")
+    WEEKS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "d": weeks}, separators=(",", ":")), encoding="utf-8")
+    print(f"Range by week: {len(weeks)} stocks")
     print(f"4-week ranges: {len(out)} stocks, {sum(r['st'] == 'up' for r in out)} broke out, as of {asof:%Y-%m-%d}")
 
 
