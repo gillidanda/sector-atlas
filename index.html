@@ -1331,8 +1331,8 @@ var RWD=null,RWL='';
 function rwOn(){return GS.rw!=null&&GS.rp!=null}
 function rwLoad(){if(RWD||RWL==='…')return;RWL='…';const done=()=>{const ov=document.getElementById('gvPop');render();if(ov&&ov.querySelector('.gvg'))gvFill(true)};
  fetch('data/weeks.json?d='+new Date().toISOString().slice(0,13)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{RWD=j.d;RWL='';done()}).catch(()=>{RWL='could not load, refresh the page';done()})}
-function rwOk(s){if(!rwOn())return true;if(!RWD)return false;const a=RWD[s],v=a&&a[GS.rw-1];return v!=null&&v<=GS.rp}
-function rwBox(){const v=x=>x==null?'':x;return '<label class="sectag" title="Stocks whose highest and lowest price of the last so many weeks are not more than this % apart. Fill both boxes; clear either one to switch it off.">Range: last <input id="gvrw" type="number" min="1" max="52" step="1" placeholder="any" value="'+v(GS.rw)+'" style="width:52px" aria-label="Number of weeks"> weeks, not more than <input id="gvrp" type="number" min="0" step="any" placeholder="any" value="'+v(GS.rp)+'" style="width:58px" aria-label="Range percent"> %'+(rwOn()&&RWL?' <i>('+(RWL==='…'?'loading…':RWL)+')</i>':'')+'</label>'}
+function rwOk(s){if(!rwOn()||state.page==='range')return true;if(!RWD)return false;const a=RWD[s],v=a&&a[GS.rw-1];return v!=null&&v<=GS.rp}
+function rwBox(){if(state.page==='range')return '';const v=x=>x==null?'':x;return '<label class="sectag" title="Stocks whose highest and lowest price of the last so many weeks are not more than this % apart. Fill both boxes; clear either one to switch it off.">Range: last <input id="gvrw" type="number" min="1" max="52" step="1" placeholder="any" value="'+v(GS.rw)+'" style="width:52px" aria-label="Number of weeks"> weeks, not more than <input id="gvrp" type="number" min="0" step="any" placeholder="any" value="'+v(GS.rp)+'" style="width:58px" aria-label="Range percent"> %'+(rwOn()&&RWL?' <i>('+(RWL==='…'?'loading…':RWL)+')</i>':'')+'</label>'}
 function floOk(s){if(GS.flo==null)return true;if(!FLO)return true;const v=FLO[s];return v!=null&&v<=GS.flo}
 function dhOk(s){if(GS.dh==null)return true;const v=PD[s]&&PD[s].dh;return v!=null&&v>=-GS.dh}
 const EMA_OPTS=[['','none'],['close','Close (daily)'],['wclose','Close (weekly)'],['d10','10 EMA (daily)'],['d20','20 EMA (daily)'],['d50','50 EMA (daily)'],['d100','100 EMA (daily)'],['d200','200 EMA (daily)'],['w9','9 EMA (weekly)'],['w20','20 EMA (weekly)'],['w50','50 EMA (weekly)']];
@@ -1370,34 +1370,38 @@ function scrRefresh(e){GS.n=10;state.gn=10;render();const ov=document.getElement
 function pfRefresh(){GS.n=10;state.gn=10;render();const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);const b=document.querySelector('[data-pfbtn]');if(b)b.outerHTML=pfBtn();const c=document.getElementById('gvpfcount');if(c&&typeof GV!=='undefined'&&GV&&GV.all){const k=GV.k;c.textContent=GV.all.filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0])).length+' stocks match'}}
 /* ---------- 4-week range page (data/ranges.json, built daily by scripts/update_ranges.py) ---------- */
 var RGD=null,RGM={},RGL=false;
-var RGC={st:'in',k:'rg',w:10,mc:1000};
-const RG_T=[['in','📦 In the range','Moved sideways for the last 20 trading days and still inside the range.'],
- ['top','🔝 Near the top','Still inside the range, in the top quarter of it. Closest to breaking out.'],
- ['up','🚀 Broke out','Closed above the top of its range in the last 3 trading days and still above it.']];
+var RGC={st:'in',k:'rg',wk:4,w:10,mc:1000};   /* wk = weeks, w = % ; empty = no limit */
+const RG_T=[['in','📦 In the range','Stayed inside the range for the weeks and % you typed.'],
+ ['top','🔝 Near the top','Inside the range, with the price in the top quarter of it. Closest to breaking out.'],
+ ['up','🚀 Broke out','Closed above its earlier range in the last 3 trading days and still above it.']];
 function rgLoad(){if(RGL===true)return;RGL=true;const again=()=>{if(state.page==='range')render()};
- fetch('data/ranges.json?d='+new Date().toISOString().slice(0,13)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{RGD=j;RGM={};j.d.forEach(r=>RGM[r.s]=r);RGL=false;again()}).catch(()=>{RGL='bad';again()})}
-function rgIs(r,st){return st==='up'?r.st==='up':r.st==='in'&&(st==='in'||r.pos>=75)}
-function rgBase(){return !RGD?[]:RGD.d.filter(r=>TK[r.s]&&PD&&PD[r.s]&&state.caps.has(TK[r.s].cap)&&(RGC.w==null||r.w<=RGC.w)&&(!RGC.mc||(mcOf(r.s)||0)>=RGC.mc))}
-function rgSector(){return{n:'4-week range · '+RG_T.find(t=>t[0]===RGC.st)[1],s:[{n:'',x:rgBase().filter(r=>rgIs(r,RGC.st)).map(r=>[r.s,TK[r.s].cap])}]}}
+ fetch('data/ranges.json?d='+new Date().toISOString().slice(0,13)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{RGD=j;RGL=false;again()}).catch(()=>{RGL='bad';again()})}
+function rgRows(st){RGM={};if(!RGD)return [];const n=RGC.wk||4,out=[];
+ for(const s in RGD.d){if(!TK[s]||!PD||!PD[s]||!state.caps.has(TK[s].cap)||(RGC.mc&&(mcOf(s)||0)<RGC.mc))continue;
+  const d=RGD.d[s],u=st==='up'?d.u[n]:null;if(st==='up'&&!u)continue;
+  const lo=u?u[1]:d.l[n-1],hi=u?u[2]:d.h[n-1];if(lo==null)continue;
+  const w=Math.round((hi/lo-1)*1000)/10,pos=hi>lo?Math.round((PD[s].p-lo)/(hi-lo)*100):50;
+  if((RGC.wk&&RGC.w!=null&&w>RGC.w)||(st==='top'&&pos<75))continue;
+  out.push(RGM[s]={s,lo,hi,w,pos,vol:d.v,st:u?'up':'in',ago:u?u[0]:0})}
+ return out}
+function rgSector(){return{n:(RGC.wk||4)+'-week range · '+RG_T.find(t=>t[0]===RGC.st)[1],s:[{n:'',x:rgRows(RGC.st).map(r=>[r.s,TK[r.s].cap])}]}}
 function rgTxt(s){const r=RGM[s];if(!r)return '';const n=v=>'₹'+v.toLocaleString('en-IN'),p=Math.max(0,Math.min(100,r.pos)),t=[];
- if(r.vol<=.7)t.push('quiet volume');if(r.pre>=15)t.push('up '+r.pre+'% in the 8 weeks before');
+ if(r.vol<=.7)t.push('quiet volume');
  return '<span style="display:inline-block;margin-right:10px;white-space:nowrap">Range <b style="font-size:inherit">'+n(r.lo)+' – '+n(r.hi)+'</b> ('+r.w.toFixed(1)+'% wide)</span> <span title="Where the price is inside its range: left = bottom, right = top" style="display:inline-block;position:relative;width:90px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:8px"><i style="position:absolute;top:-3px;left:calc('+p+'% - 5px);width:11px;height:11px;border-radius:50%;background:var('+(r.st==='up'||r.pos>=75?'--up':r.pos<=25?'--down':'--muted')+')"></i></span> <span>'+
  (r.st==='up'?'<b style="font-size:inherit;color:var(--up)">broke out '+(r.ago===0?'today':r.ago===1?'1 day ago':r.ago+' days ago')+'</b>':r.pos>=75?'near the top':r.pos<=25?'near the bottom':'in the middle')+(t.length?' · '+t.join(' · '):'')+'</span>'}
 function rgPick(pool,k){return pool.filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&rwOk(t[0])).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k))}
-function rgBox(){return '<label class="sectag" title="How far apart the highest and lowest price of the range may be. Empty = up to 20%.">Range not wider than <input id="rg-w" type="number" min="0" step="any" placeholder="any" value="'+(RGC.w==null?'':RGC.w)+'" style="width:56px"> %</label>'+
+function rgBox(){return '<label class="sectag" title="Stocks whose highest and lowest price of the last so many weeks are not more than this % apart. Empty = no limit.">Range: last <input id="rg-wk" type="number" min="1" max="52" step="1" placeholder="any" value="'+(RGC.wk==null?'':RGC.wk)+'" style="width:52px" aria-label="Number of weeks"> weeks, not more than <input id="rg-w" type="number" min="0" step="any" placeholder="any" value="'+(RGC.w==null?'':RGC.w)+'" style="width:56px"> %</label>'+
  '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Empty = all.">Min MCap ₹ <input id="rg-mc" type="number" min="0" step="100" placeholder="any" value="'+(RGC.mc||'')+'" style="width:80px"> cr</label>'}
 function rangeHTML(){
  const k=RGC.k,sk=GK.includes(k)?k:'q';
- let h='<section class="perf" aria-label="4-week range"><div class="perf-h"><div><div class="perf-t">4-week range</div><div class="perf-asof">Stocks that moved sideways for 4 weeks (20 trading days), above their 100 and 200 EMA, with the 100 above the 200.'+(RGD?' Close of '+fmtDate(RGD.asOf)+'.':'')+' Updated daily after market close.</div></div>'+
+ let h='<section class="perf" aria-label="4-week range"><div class="perf-h"><div><div class="perf-t">4-week range</div><div class="perf-asof">Stocks that stayed inside a price range for the weeks and % you type below. Always above their 100 and 200 EMA, with the 100 above the 200.'+(RGD?' Close of '+fmtDate(RGD.asOf)+'.':'')+' Updated daily after market close.</div></div>'+
   '<div class="pt" style="flex-wrap:wrap;overflow:visible" role="group" aria-label="Sort by">'+['rg','rt'].concat(GK).map(p=>'<button type="button" data-rgk="'+p+'" aria-pressed="'+(p===k)+'">'+(p==='rg'?'Tightest':p==='rt'?'Nearest the top':PLAB[p])+'</button>').join('')+'<button type="button" data-rggrid="1" title="See this list as charts, in the same order">▦ Grid view</button></div></div>';
  if(!PD)return h+'<p class="empty">No price data yet.</p></section>';
  if(!RGD){rgLoad();return h+'<p class="empty">'+(RGL==='bad'?'The range data could not be loaded. Refresh the page to try again.':'Loading…')+'</p></section>'}
  if(RGC.mc&&typeof FUND==='undefined'){loadFundOnce(()=>render());GV=null;return h+'<p class="empty">Loading company sizes…</p></section>'}
- const base=rgBase();
- h+='<div class="pt" style="flex-wrap:wrap;overflow:visible;margin:6px 0 4px" role="group" aria-label="Status">'+RG_T.map(t=>'<button type="button" data-rgst="'+t[0]+'" aria-pressed="'+(t[0]===RGC.st)+'" title="'+esc(t[2])+'">'+t[1]+' ('+base.filter(r=>rgIs(r,t[0])).length+')</button>').join('')+'</div>'+
+ h+='<div class="pt" style="flex-wrap:wrap;overflow:visible;margin:6px 0 4px" role="group" aria-label="Status">'+RG_T.map(t=>'<button type="button" data-rgst="'+t[0]+'" aria-pressed="'+(t[0]===RGC.st)+'" title="'+esc(t[2])+'">'+t[1]+' ('+rgRows(t[0]).length+')</button>').join('')+'</div>'+
   '<p class="perf-asof" style="margin:2px 0 6px">'+RG_T.find(t=>t[0]===RGC.st)[2]+'</p>'+
-  '<div class="scr" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 2px">'+rgBox()+'</div>'+
-  '<div class="scr" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 2px"><span class="sectag"><b>Screener</b></span>'+adrBox()+'</div>';
+  '<div class="scr" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 2px"><span class="sectag"><b>Screener</b></span>'+rgBox()+adrBox()+'</div>';
  const R=rateMap(H().main),pool=gsStocks(rgSector()),all=rgPick(pool,k);
  {const S=thSel();if(S&&!pool.some(t=>thKey(TK[t[0]],S.lv)===S.k))THSEL=null}
  const strip=themeStrip(all),shown=themeApply(all),rows=shown.slice(0,state.gn);GV={k:'rg',all};
@@ -1410,8 +1414,8 @@ function rangeHTML(){
 document.addEventListener('click',e=>{const q=x=>e.target.closest&&e.target.closest(x),b=q('[data-rgk]'),c=q('[data-rgst]');
  if(b){RGC.k=b.dataset.rgk;state.gn=10;render()}else if(c){RGC.st=c.dataset.rgst;state.gn=10;render()}
  else if(q('[data-rggrid]')&&RGD){GS.sec='rg:list';GS.k=RGC.k;GS.n=10;gvOpen()}});
-document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id!=='rg-w'&&id!=='rg-mc')return;const n=parseFloat(e.target.value),v=isNaN(n)?null:Math.abs(n);
- if(id==='rg-w')RGC.w=v;else RGC.mc=v;GS.n=10;state.gn=10;render();if(document.querySelector('#gvPop .gvg'))gvFill(true)});
+document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id!=='rg-w'&&id!=='rg-mc'&&id!=='rg-wk')return;const n=parseFloat(e.target.value),v=isNaN(n)?null:Math.abs(n);
+ if(id==='rg-wk')RGC.wk=v==null?null:Math.min(52,Math.max(1,Math.round(v)));else if(id==='rg-w')RGC.w=v;else RGC.mc=v;GS.n=10;state.gn=10;render();if(document.querySelector('#gvPop .gvg'))gvFill(true)});
 
 function emaToggle(){GS.emOpen=!GS.emOpen;const p=document.getElementById('gvemapanel');if(p)p.remove();if(GS.emOpen)document.body.insertAdjacentHTML('beforeend',emaPanelHTML())}
 function retOk(s,k){return scrOk(s,k)}
