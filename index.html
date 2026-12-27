@@ -1463,6 +1463,19 @@ function loadRP(){
   sc.onerror=()=>{RPD={err:1};rpLoading=false;if(state.page==='report')render()};
   document.head.appendChild(sc);
 }
+/* Breadth by sector next to the same median returns as the Sector performance table; click a heading to sort */
+var RPS='a50';
+function secBreadth(secs){
+  const M=['a10','a20','a50','a200'],by={};DATA_ALL.forEach(x=>by[x.n]=x.s.flatMap(u=>u.x));
+  const rows=secs.map(x=>({n:x.n,k:x.k,v:Object.assign(aggr(by[x.n]||[]),Object.fromEntries(M.map((m,i)=>[m,x.a[i]])))}));
+  rows.forEach(q=>{const g=GK.concat('o').map(k=>q.v[k]).filter(x=>x!=null);q.gn=g.length;q.gc=g.filter(x=>x>0).length;q.v.gs=q.gn?q.gc*1000+(q.v.o||0):null});   /* same score as the Green column there */
+  const g=q=>q.v[RPS]==null?-1e9:q.v[RPS];rows.sort((a,b)=>g(b)-g(a));
+  const th=(k,t,b)=>'<th'+(b?' style="border-left:1px solid var(--line)"':'')+' aria-sort="'+(k===RPS?'descending':'none')+'"><button type="button" data-rps="'+k+'" title="'+(k==='gs'?'How many of 1W, 1M, 3M, 6M, Week, Month and Overall are positive (7 = all green). ':'')+'Sort by this column, highest first" style="all:unset;cursor:pointer;'+(k===RPS?'color:var(--accent);text-decoration:underline':'')+'">'+t+(k===RPS?' ▾':'')+'</button></th>';
+  return '<div class="rpc" id="secb"><h2>Breadth by sector</h2><p>Left: share of the sector’s stocks above each average. Right: what its middle (median) stock returned, the same as the Sector performance table. Green: how many of its 7 returns (these six and Overall) are positive. Click a heading to sort.</p><div class="tw"><table><thead><tr><th>Sector</th>'+
+    M.map(m=>th(m,'Above '+m.slice(1)+'-day')).join('')+th('gs','Green',1)+GK.map(k=>th(k,k==='tw'?'This week':k==='tm'?'This month':PLAB[k])).join('')+'</tr></thead><tbody>'+
+    rows.map(q=>'<tr><td>'+esc(q.n)+' <span class="sectag">'+q.k+'</span></td>'+M.map(m=>'<td class="'+(q.v[m]>=50?'g':'')+'">'+(q.v[m]==null?'–':q.v[m].toFixed(1)+'%')+'</td>').join('')+
+      '<td style="border-left:1px solid var(--line)">'+(q.gn?greenBar(q):'–')+'</td>'+GK.map(k=>'<td>'+pc(q.v[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rps]');if(!b||!RPD)return;RPS=b.dataset.rps;const d=document.getElementById('secb'),x=d.querySelector('.tw').scrollLeft;d.outerHTML=secBreadth(RPD.secs);document.querySelector('#secb .tw').scrollLeft=x;const n=document.querySelector('[data-rps="'+RPS+'"]');if(n)n.focus({preventScroll:true})});
 function reportHTML(){
   const T='<h1>Market report</h1>';
   if(!RPD){loadRP();return T+'<p class="empty">Loading…</p>'}
@@ -1517,7 +1530,7 @@ function reportHTML(){
   h+='<div class="rpc"><h2>Bigger moves</h2><div class="tw"><table><thead><tr><th>Measure</th><th>Up</th><th>Down</th><th style="text-align:left">What it means</th></tr></thead><tbody>'+
     row('25% off the quarter’s low / high','q25','More up than down over 3 months is healthy.')+row('25% in a month','m25','Many up = momentum stocks are working.')+row('50% in a month','m50','A rising count means a hot, speculative market.')+row('13% off the 34-day low / high','d13','The medium-term trend. More down than up = weak.')+'</tbody></table></div></div>';
   const at=(title,first,rows)=>'<div class="rpc"><h2>'+title+'</h2><div class="tw"><table><thead><tr><th>'+first+'</th><th>Above 10-day</th><th>Above 20-day</th><th>Above 50-day</th><th>Above 200-day</th></tr></thead><tbody>'+rows.map(s=>'<tr><td>'+esc(s.n)+(s.k?' <span class="sectag">'+s.k+'</span>':'')+'</td>'+s.a.map(v=>'<td class="'+(v>=50?'g':'')+'">'+pc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
-  h+=at('Breadth by sector','Sector',R.secs)+at('Breadth by company size','Size',R.caps);
+  h+=secBreadth(R.secs)+at('Breadth by company size','Size',R.caps);
   if((X.main||[]).length)h+='<div class="rpc"><h2>Main indices</h2><div class="tw"><table><thead><tr><th>Index</th><th>Close</th><th>Day</th><th>1 week</th><th>1 month</th></tr></thead><tbody>'+X.main.map(x=>'<tr><td>'+esc(x.n)+'</td><td>'+num(x.c,2)+'</td>'+td(x.d)+td(x.w)+td(x.m)+'</tr>').join('')+'</tbody></table></div></div>';
   if((X.mv||[]).length)h+='<div class="rpc"><h2>Nifty 50: top 5 and bottom 5</h2><div class="tw"><table><thead><tr><th>Stock</th><th>Price (₹)</th><th>Day</th></tr></thead><tbody>'+X.mv.map(m=>'<tr><td>'+esc(m[0])+'</td><td>'+num(m[1],2)+'</td>'+td(m[2])+'</tr>').join('')+'</tbody></table></div></div>';
   return h+'<p class="sectag">Worked out from this site’s own daily closes for '+num(R.n,0)+' stocks, so counts can differ a little from Chartink. A reading of the data, not advice.</p>';
