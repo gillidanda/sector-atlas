@@ -55,15 +55,27 @@ def main():
     d = x.reset_index()
     d.insert(0, "Date", d.t.dt.strftime("%Y-%m-%d")); d.insert(1, "Time", d.t.dt.strftime("%H:%M"))
     d = d.drop(columns="t").rename(columns=str.title)
-    d.to_csv(OUT / "NIFTY50 5min 5 years.csv", index=False, float_format="%.2f")
+    n = d.groupby("Date").Time.transform("size")
+    odd = (n >= 70) & ((d.Time < "09:15") | (d.Time >= "15:30"))       # closing-price rows after 15:25, not candles
+    print("rows outside 9:15-15:29 removed:", d[odd].groupby("Time").size().to_dict()); print(d[odd].tail(2).to_string())
+    d = d[~odd]
     c = d.groupby("Date").size()
-    print("rows", len(d), "days", len(c), c.index[0], c.index[-1]); print(c.value_counts().to_string())
-    print("not 75:", c[c != 75].to_dict())
+    print("rows", len(d), "days", len(c), c.index[0], c.index[-1], c.value_counts().to_dict())
+    for q in c[c != 75].index:
+        t = d[d.Date == q]; print(" ", q, pd.Timestamp(q).day_name(), len(t), t.Time.iloc[0], t.Time.iloc[-1])
+    print("bad candles", int(((d.High < d[["Open", "Close"]].max(axis=1)) | (d.Low > d[["Open", "Close"]].min(axis=1))).sum()),
+          "empty", int(d.isna().sum().sum()), "duplicates", int(d.duplicated(["Date", "Time"]).sum()))
     j = ask("historical", {**base, "expiryCode": 0, "oi": False, "fromDate": c.index[0], "toDate": f"{end + pd.Timedelta(days=1):%Y-%m-%d}"})
     if j and j.get("timestamp"):
-        y = frame(j); y.index = y.index.strftime("%Y-%m-%d"); y.index.name = "Date"
-        y = y[~y.index.duplicated()]; y.rename(columns=str.title).to_csv(OUT / "NIFTY50 daily for checking.csv", float_format="%.2f")
-        print("days in daily data but missing here:", sorted(set(y.index) - set(c.index)))
+        y = frame(j); y.index = y.index.strftime("%Y-%m-%d"); y = y[~y.index.duplicated()].rename(columns=str.title)
+        g = d.groupby("Date").agg(Open=("Open", "first"), High=("High", "max"), Low=("Low", "min"), Close=("Close", "last")).join(y, rsuffix="_d")
+        print("missing days", sorted(set(y.index) - set(c.index)), "compared", int(g.Close_d.notna().sum()))
+        for q in ("Open", "High", "Low", "Close"):
+            e = (g[q] / g[q + "_d"] - 1).abs() * 100
+            print(q, f"typical gap {e.median():.3f}% largest {e.max():.2f}% on {e.idxmax()}, over 0.25% on {int((e > .25).sum())} days", e.nlargest(5).round(2).to_dict())
+    t = d[d.Date == "2026-12-24"]
+    print("24 Dec", len(t), {q: round(t[q].sum(), 2) for q in ("Open", "High", "Low", "Close")})
+    d.to_csv(OUT / "NIFTY50 5min 5 years.csv", index=False, float_format="%.2f")
 
 
 if __name__ == "__main__":
