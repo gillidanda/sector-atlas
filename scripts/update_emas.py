@@ -1,7 +1,7 @@
-"""EMA 10, 20, 50, 100 and 200 per stock (daily), and EMA 9, 20, 50 and 150 (weekly),
+"""EMA 10, 20, 50, 100, 200 and 150 per stock (daily), and EMA 9, 20, 50 and 150 (weekly),
 from the closes in hist/.
 
-Writes data/emas.json: {asOf, e: {SYM: [close, ema10, ema20, ema50, ema100, ema200]},
+Writes data/emas.json: {asOf, e: {SYM: [close, ema10, ema20, ema50, ema100, ema200, ema150]},
   wspans, w: {SYM: [weekClose, ema9, ema20, ema50, ema150]}}.
 Weekly close = the last trading day's close in each ISO week.
 Standard EMA: k = 2/(n+1), seeded with the simple average of the first n closes.
@@ -12,7 +12,7 @@ import glob, json, os
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 HIST = os.path.join(ROOT, "hist")
 OUT = os.path.join(ROOT, "data", "emas.json")
-SPANS = [10, 20, 50, 100, 200]
+SPANS = [10, 20, 50, 100, 200, 150]   # new ones go at the end: the page reads these by position
 WSPANS = [9, 20, 50, 150]
 
 def ema_last(closes, n):
