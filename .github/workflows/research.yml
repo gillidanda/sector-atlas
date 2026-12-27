@@ -1,23 +1,23 @@
-name: One-time 1-minute candle files
+name: One-time Nifty 50 5-minute candles
 on:
   push:
-    branches: [research-1min]
+    branches: [research-5min]
 permissions:
   contents: read
 concurrency:
   group: update-prices
   cancel-in-progress: false
 jobs:
-  study:
+  fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -q pandas requests pyotp
-      - run: python -u research/candles.py
+      - run: python -u research/nifty5.py
         env:
           DHAN_CLIENT_ID: ${{ secrets.DHAN_CLIENT_ID }}
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
@@ -25,6 +25,7 @@ jobs:
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
       - uses: actions/upload-artifact@v4
         with:
-          name: one-minute-candles
+          name: nifty50-5min-5years
           path: out/
+          if-no-files-found: error
           retention-days: 1
