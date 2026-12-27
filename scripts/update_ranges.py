@@ -11,6 +11,9 @@ data/ranges.json  {asOf, d:{SYM:{n, l:[lows], h:[highs], v, u:[[ago, max days, [
                   n = history, v = 5-day / 50-day volume. u = closed above its earlier range (of 1 to "max days" days)
                   in the last 3 days, and is still above it; oldest breakout first.
 
+data/movers.json  {asOf, breadth, d:{SYM:[ADR %, had a 20% week in the last year (1/0), low and high of the last 10 days]}}:
+                  for the "Big movers" page; stocks trading 1 crore+ a day. breadth = % of them above their 50-day EMA.
+
 Candles: the Dhan history cached by update_perf.py (RUNNER_TEMP/dhan_ohlc.pkl) plus the newest days from nse-data.
 Local test: python scripts/update_ranges.py --pkl bars.pkl
 """
@@ -27,6 +30,7 @@ from update_staircase import add_daily_files
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "dhan_ohlc.pkl"
 OUT = ROOT / "data" / "ranges.json"
+MOVERS = ROOT / "data" / "movers.json"
 DAYS = ROOT / "data" / "days.json"    # for the "Range: last N days" filter
 
 
@@ -57,12 +61,22 @@ def breakouts(x):
     return out
 
 
+def mover(x):
+    c = x["c"].to_numpy(float)
+    if len(c) < 130 or float((x["c"] * x["v"]).iloc[-20:].median()) < 1e7:
+        return None
+    week = c[5:] / c[:-5] - 1                            # gain of every 5-day stretch
+    t = x.iloc[-10:]
+    return [round(float(((x["h"] / x["l"] - 1) * 100).iloc[-20:].mean()), 2), int((week[-257:-5] >= .2).any()),
+            round(float(t["l"].min()), 2), round(float(t["h"].max()), 2)]
+
+
 def main(bars):
     bars = {s: x for s, x in bars.items() if len(x)}
     add_daily_files(bars)
     asof = max(x.index[-1] for x in bars.values())
     emas = json.loads((ROOT / "data" / "emas.json").read_text(encoding="utf-8"))["e"]
-    out, seen, days = {}, 0, {}
+    out, seen, days, movers, up50 = {}, 0, {}, {}, []
     for s, x in sorted(bars.items()):
         if x.index[-1] != asof:
             continue
@@ -71,6 +85,11 @@ def main(bars):
         lo, hi = boxes(x)
         days[s] = [len(lo)] + steps((hi / lo - 1) * 100, 1)
         e = emas.get(s)
+        m = mover(x)
+        if m:
+            movers[s] = m
+            if e and e[3] is not None:
+                up50.append(e[0] > e[3])
         if not e or len(e) < 6 or None in (e[4], e[5]):
             continue
         seen += 1
@@ -83,6 +102,10 @@ def main(bars):
         sys.exit(f"Ranges: only {seen} stocks, keeping the old file")
     OUT.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "max": longest, "d": out}, separators=(",", ":")), encoding="utf-8")
     DAYS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "max": longest, "d": days}, separators=(",", ":")), encoding="utf-8")
+    if len(up50) >= 500:
+        breadth = round(100 * sum(up50) / len(up50), 1)
+        MOVERS.write_text(json.dumps({"asOf": asof.strftime("%Y-%m-%d"), "breadth": breadth, "d": movers}, separators=(",", ":")), encoding="utf-8")
+        print(f"Big movers: {len(movers)} stocks, {breadth}% above the 50 EMA")
     print(f"Range by day: {len(days)} stocks")
     print(f"Range page: {len(out)} stocks above their 100 and 200 EMA, as of {asof:%Y-%m-%d}")
 
