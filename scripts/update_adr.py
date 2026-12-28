@@ -1,12 +1,15 @@
-"""Average daily range (ADR, 20 trading days) per stock, in % of close.
+"""Average daily range (ADR, 20 trading days) per stock, in % of close, and its usual rupee volume.
 
 Daily range = (High - Low) / Close * 100. ADR = average of the last 20 days.
+Rupee volume ("tv") = shares traded x price, ₹ crore, on a middle (median) day of the last 20,
+so one huge day does not make a quiet stock look busy.
 Reads the daily Dhan and NSE files in nse-data/, keeps the last 20 days per
 stock in data/adr.json. Runs once a day after the price update; skips a day it
 already has. Safe to re-run.
 """
 import csv, glob, json, os, re
 from datetime import datetime
+from statistics import median
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 NSE = os.path.join(ROOT, "nse-data")
@@ -33,7 +36,12 @@ def read_day(path):
             except ValueError:
                 continue
             if cl > 0 and hi >= lo > 0:
-                rows[sym] = (hi - lo) / cl * 100
+                try:
+                    lacs = r.get("TURNOVER_LACS")
+                    cr = float(lacs) / 100 if lacs and lacs.strip() else cl * float(r.get("TTL_TRD_QNTY") or 0) / 1e7
+                except ValueError:
+                    cr = None
+                rows[sym] = ((hi - lo) / cl * 100, cr)
     return rows
 
 def main():
@@ -53,12 +61,15 @@ def main():
     have = {d: read_day(by_day[d][1]) for d in days}
     # rebuild from the day files each time: simple and always consistent
     keep = days[-N:]
-    per = {}
+    per, val = {}, {}
     for d in keep:
-        for sym, rng in have[d].items():
+        for sym, (rng, cr) in have[d].items():
             per.setdefault(sym, []).append(rng)
+            if cr is not None:
+                val.setdefault(sym, []).append(cr)
     adr = {s: round(sum(v) / len(v), 2) for s, v in per.items() if len(v) >= max(5, len(keep) // 2)}
-    json.dump({"asOf": keep[-1] if keep else None, "days": len(keep), "adr": adr},
+    tv = {s: round(median(val[s]), 2) for s in adr if val.get(s)}
+    json.dump({"asOf": keep[-1] if keep else None, "days": len(keep), "adr": adr, "tv": tv},
               open(OUT, "w"), separators=(",", ":"))
     print(f"ADR for {len(adr)} stocks over {len(keep)} days, as of {keep[-1] if keep else '-'}")
 

@@ -65,7 +65,7 @@ def fetch():
         if not f.exists():
             try:
                 r = sess.get(BHAV.format(d.strftime("%d%m%Y")), timeout=(5, 30))
-                none += r.status_code == 404
+                none += r.status_code == 404 or (r.ok and "SYMBOL" not in r.text[:200])      # holidays: a page, not a file
                 x = parse(r.text) if r.ok else {}
                 x = x.get(d)
                 if x is not None and len(x) >= 1500:
@@ -264,12 +264,14 @@ def index_frames():
 # ---------------------------------------------------------------- nightly comparison with Dhan
 def compare(a, b, days=20):
     """Share of candles (last `days` sessions) where backup a and Dhan b agree within 0.5%."""
-    p = pd.concat({s: x.iloc[-days - 5:] for s, x in a.items()})
-    q = pd.concat({s: x.iloc[-days - 5:] for s, x in b.items()})
+    tail = lambda x: x[~x.index.duplicated(keep="last")].iloc[-days - 5:]      # Dhan can send a day twice
+    p = pd.concat({s: tail(x) for s, x in a.items()})
+    q = pd.concat({s: tail(x) for s, x in b.items()})
     m = p.join(q, how="inner", rsuffix="_d")
     ok = {k: ((m[k] / m[k + "_d"] - 1).abs() < .005) for k in "ohlc"}
     off = m[~ok["c"]].index.get_level_values(0)
     return m, {"candles": len(m), **{k: round(100 * float(v.mean()), 2) for k, v in ok.items()},
+               "dhan_repeats": sum(bool(x.index.duplicated().any()) for x in b.values()),
                "stocks_off": {s: int(n) for s, n in off.value_counts().head(15).items()}}
 
 
