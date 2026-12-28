@@ -12,7 +12,7 @@ import update_orbit as uo
 URL = "https://api.dhan.co/v2/charts/historical"
 today = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None).normalize()
 cid = os.environ["DHAN_CLIENT_ID"].strip()
-time.sleep(31 - time.time() % 30)                        # start with a fresh login code
+time.sleep(42 - time.time() % 30)                        # use the login code 12 seconds after it changes, when it is surely valid
 tok = dp.get_token(cid)
 if not tok:
     sys.exit("No Dhan login")
