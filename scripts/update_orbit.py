@@ -74,7 +74,7 @@ def fetch_all():
     if cid and not tok:
         tok = dp.get_token(cid)
     if not (cid and tok):
-        sys.exit("No Dhan login: keeping the old orbit.js")
+        return backup()
     h = {"access-token": tok, "client-id": cid, "Content-Type": "application/json"}
     to_default = (date.today() + timedelta(days=1)).isoformat()
     out = {}
@@ -106,7 +106,19 @@ def fetch_all():
             log(f"{name}: {len(out[name])} days from {out[name].index[0].date()}")
         else:
             log(f"{name}: no data")
+        if not out and name == SECTORS[1][0]:          # Dhan answers nothing at all
+            return backup()
     return pd.DataFrame(out).sort_index()
+
+
+def backup():
+    log("No index data from Dhan: using the saved history and NSE's daily files")
+    try:
+        import nse_backup
+        x = nse_backup.index_frames()
+        return pd.DataFrame({n: x[i]["c"] for n, i in [(v[0], v[1]) for v in BENCH.values()] + [(s[0], s[1]) for s in SECTORS] if i in x}).sort_index()
+    except Exception as e:
+        sys.exit(f"Index backup failed ({type(e).__name__}: {e}): keeping the old orbit.js")
 
 
 def add_latest(px):

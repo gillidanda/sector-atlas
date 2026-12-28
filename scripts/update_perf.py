@@ -343,6 +343,12 @@ def pick_as_of(series, coverage=0.85):
 def main():
     tickers = load_tickers()
     got = fetch_dhan(tickers)
+    if len(got) < 0.5 * len(tickers):   # no Dhan: saved history + NSE's daily files (scripts/nse_backup.py)
+        try:
+            import nse_backup
+            got = {**nse_backup.series(tickers), **got}
+        except Exception as e:
+            print(f"NSE backup not available ({type(e).__name__}: {e}), using Yahoo.")
     todo = [t for t in tickers if t not in got]
     for i in range(0, len(todo), BATCH):  # Yahoo for whatever Dhan did not return
         got.update(fetch(todo[i:i + BATCH]))

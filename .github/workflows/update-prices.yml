@@ -26,13 +26,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install yfinance pandas scikit-learn==1.9.1 joblib requests pyotp
+      - run: pip install yfinance pandas scikit-learn==1.9.1 joblib requests pyotp pyarrow
       # New IPOs: add NSE stocks listed since yesterday to the stock list (index.html) before prices are fetched
       - name: New listings
         continue-on-error: true
         env:
           INDIANAPI_KEY: ${{ secrets.INDIANAPI_KEY }}
         run: python scripts/update_newlistings.py
+      # Free backup for Dhan: the saved price history (price-history branch) and NSE's own daily files.
+      # update_perf / update_indices / update_orbit use them only when Dhan gives nothing.
+      - name: NSE daily files (backup for Dhan)
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          git clone -q --depth 1 -b price-history "https://github.com/$GITHUB_REPOSITORY" "$RUNNER_TEMP/ph" || echo "saved history not available"
+          python scripts/nse_backup.py fetch
       # Today's prices from the paid Dhan Data API (skipped if the Dhan secrets are not set)
       - run: python scripts/dhan_prices.py
         env:
@@ -47,6 +55,10 @@ jobs:
           DHAN_ACCESS_TOKEN: ${{ secrets.DHAN_ACCESS_TOKEN }}
           DHAN_PIN: ${{ secrets.DHAN_PIN }}
           DHAN_TOTP_SECRET: ${{ secrets.DHAN_TOTP_SECRET }}
+      # Every night: does the backup give the same prices as Dhan? (data/backup_check.json)
+      - name: Compare the backup with Dhan
+        run: python scripts/nse_backup.py check
+        continue-on-error: true
       # 12-month weekly history for the Rotation map. If it fails, prices still get saved.
       - run: python scripts/update_rotation.py
         continue-on-error: true
@@ -135,7 +147,7 @@ jobs:
           git config user.name "price-bot"
           git config user.email "price-bot@users.noreply.github.com"
           # Add each output on its own, so one missing file can't stop the others from being saved
-          for f in perf.js fund.js data/fund.json setups.js watch.js indices.js data/nse_index_hist.json data/adr.json data/adr_hist.json data/emas.json data/ranges.json data/days.json data/movers.json data/float.json \
+          for f in perf.js fund.js data/fund.json setups.js watch.js indices.js data/nse_index_hist.json data/adr.json data/adr_hist.json data/emas.json data/ranges.json data/days.json data/movers.json data/nse-daily data/backup_check.json data/float.json \
                    data/index_members.json rotation.js orbit.js canslim.js data/ianapi.json earnings.js \
                    data/earnings_hist.json staircase.js report.js index.html data/nse_seen.json data/new_listings.json nse-data hist; do
             [ -e "$f" ] && git add "$f"

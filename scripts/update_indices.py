@@ -238,16 +238,32 @@ def metrics(x):
     return out
 
 
+def backup():
+    log("No index data from Dhan: using the saved history and NSE's daily files")
+    try:
+        import nse_backup
+        return nse_backup.index_frames()
+    except Exception as e:
+        sys.exit(f"Index backup failed ({type(e).__name__}: {e}): keeping the old indices.js")
+
+
 def main():
     cid, tok = token()
+    spare = None
     if not (cid and tok):
-        sys.exit("No Dhan login: keeping the old indices.js")
+        spare = backup()
     h = {"access-token": tok, "client-id": cid, "Content-Type": "application/json"}
     as_of = stock_as_of()
     now = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
     data = {}
     for grp, name, sid in INDICES:
-        x = history(h, sid)
+        x = spare.get(sid) if spare else history(h, sid)
+        if x is None and not data and not spare and sid == INDICES[2][2]:   # Dhan answers nothing at all
+            spare = backup()
+            for _, _, i in INDICES[:2]:
+                if spare.get(i) is not None:
+                    data[i] = spare[i]
+            x = spare.get(sid)
         if x is None or len(x) < 30:
             log(f"{name} ({sid}): no data")
             continue
@@ -255,7 +271,7 @@ def main():
     # Dhan's daily history can stop a day short: add the latest close from the quote API
     today = as_of
     behind = [sid for sid, x in data.items() if as_of is not None and x.index[-1] < as_of]
-    if behind and quotes_are_close_of(as_of, pd.Timestamp(now).tz_localize(None)):
+    if behind and not spare and quotes_are_close_of(as_of, pd.Timestamp(now).tz_localize(None)):
         q = todays_quotes(h, behind)
         added = 0
         for sid in behind:
