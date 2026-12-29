@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Past days · Sector Atlas</title>
+<!-- "Past days" page of Sector Atlas, shown inside index.html (#past). Data: data/past, made by scripts/update_past.py -->
+<script>if(parent===self||!parent.TK)location.replace('./#past');try{const t=parent.document.documentElement.dataset.theme;if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f4ee;--panel:#fff;--ink:#16202b;--muted:#5d6874;--line:#dcd8cc;--accent:#1f4e79;--soft:#e3ecf4;--up:#16794c;--down:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10161d;--panel:#18212b;--ink:#e8edf2;--muted:#9aa7b4;--line:#2a3541;--accent:#7fb2e0;--soft:#1d2e3f;--up:#5fd49a;--down:#f28b82;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10161d;--panel:#18212b;--ink:#e8edf2;--muted:#9aa7b4;--line:#2a3541;--accent:#7fb2e0;--soft:#1d2e3f;--up:#5fd49a;--down:#f28b82;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+main{padding:2px 2px 24px}
+h1{font:600 32px/1.1 "IBM Plex Serif",Georgia,serif;margin:0 0 6px}p{margin:0;color:var(--muted);font-size:14px}
+.up{color:var(--up)}.dn{color:var(--down)}
+button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px}
+button{padding:0 16px;cursor:pointer;border-radius:22px}button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style></head><body><main>
+<h1>Past days</h1>
+<p id="status" role="status">Loading…</p>
+<style>#days{gap:8px 10px}#days input{width:auto;min-width:160px;padding:0 12px;font-weight:600}#days b{font-size:18px;margin-left:6px}</style>
+<div class="bar" id="days"><button id="prev" aria-label="Previous trading day">← Previous day</button><input id="date" type="date" min="2015-01-01" aria-label="Pick a date"><button id="next" aria-label="Next trading day">Next day →</button><b id="dname"></b></div>
+<style>th button{min-height:36px;border:0;background:none;padding:0;border-radius:4px;font-size:13px;color:inherit;font-weight:500}th[aria-sort] button{color:var(--accent);font-weight:700}.bar{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:16px;align-items:center}.bar label{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px}.bar input{width:84px;padding:0 8px}.bar select{padding:0 8px;max-width:220px}</style>
+<style>#find{position:relative;margin-top:16px;max-width:520px}#find input{width:100%;padding:0 14px;font-size:16px}#sug{position:absolute;z-index:5;left:0;right:0;top:48px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgb(0 0 0/.18)}#sug button{display:block;width:100%;border:0;border-radius:0;text-align:left;padding:8px 14px;background:none}#sug button:hover,#sug button.on{background:var(--soft)}#sug small{color:var(--muted);font-size:13px}
+#card{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}#card h2{margin:0;font-size:24px;line-height:1.2}#card h2 a{color:var(--accent)}#card .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}#card .say{font-size:16px;color:var(--ink);margin:10px 0 14px}#card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px;margin:0}#card dt{font-size:13px;color:var(--muted)}#card dd{margin:0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}#card dd small{display:block;font-size:14px;font-weight:400;color:var(--muted)}</style>
+<div id="find"><input id="q" type="search" autocomplete="off" placeholder="Search a stock, for example HAL or Infosys" aria-label="Search a stock"><div id="sug" hidden></div></div>
+<section id="card" aria-label="Stock situation" hidden></section>
+<div class="bar" id="views" role="group" aria-label="Show"><button data-v="st">Stocks</button><button data-v="se">Sectors</button><button data-v="mo">Money flow</button></div>
+<div class="bar" id="tabs"><button data-k="gap">Opening gain</button><button data-k="now">Gain at close</button><button data-k="so">Rise after open</button></div>
+<div class="bar"><label><b>MCap</b> ₹ <input id="mc" type="number" min="0" step="any" placeholder="any" aria-label="Lowest market cap in crore"> to <input id="mx" type="number" min="0" step="any" placeholder="any" aria-label="Highest market cap in crore"> cr</label>
+<label>Traded that day from ₹ <input id="tv" type="number" min="0" step="any" placeholder="any"> cr</label>
+<label>Opening gain <input id="lo" type="number" step="any" placeholder="any" aria-label="Lowest opening gain"> to <input id="hi" type="number" step="any" placeholder="any" aria-label="Highest opening gain"> %</label>
+<label>Sector <select id="sec"><option value="">All</option></select></label></div>
+<p id="fil" class="fil" hidden><span></span> <button id="clr">Clear filters</button></p>
+<style>.fil{margin-top:14px;color:var(--ink);font-weight:600;font-size:15px}.fil button{margin-left:6px;font-weight:400}.scroll{overflow-x:auto;margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:10px 8px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}th{border:0;font-size:13px;color:var(--muted);font-weight:500}.name{text-align:left}.name a{font-weight:600;color:var(--accent)}.name small{display:block;color:var(--muted);font-size:13px;white-space:normal}td b{font-weight:600}#more{margin-top:14px}.note{margin-top:18px}
+@media(max-width:600px){table{font-size:14px}.scroll .name{position:sticky;left:0;width:36vw;min-width:36vw;background:var(--panel)}}</style>
+<div class="scroll" id="stT"><table><thead><tr><th class="name"><button data-h="s">Stock</button></th><th><button data-h="gap">Opening gain</button></th><th><button data-h="now">Gain at close</button></th><th><button data-h="so">After open</button></th><th><button data-h="pc">Day before</button></th><th><button data-h="o">Open</button></th><th><button data-h="p">Close</button></th><th><button data-h="v">Traded, ₹ cr</button></th><th><button data-h="us">Of a usual day</button></th><th><button data-h="mc">MCap, cr</button></th></tr></thead><tbody id="rows"></tbody></table></div>
+<style>#seT .mv{display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--line);margin-left:8px;overflow:hidden;vertical-align:middle}#seT .mv i{display:block;height:100%;background:var(--up)}#seT td.name button{border:0;background:none;padding:0;min-height:0;border-radius:4px;font-weight:600;color:var(--accent);text-decoration:underline;text-align:left;white-space:normal}#all{margin-top:14px;font-size:15px;color:var(--ink)}[hidden]{display:none!important}</style>
+<p id="all" hidden></p>
+<div class="scroll" id="seT" hidden><table><thead><tr><th class="name"><button data-g="n">Sector</button></th><th><button data-g="now">Gain at close</button></th><th><button data-g="up">Stocks up</button></th><th><button data-g="gap">Opening gain</button></th><th><button data-g="so">After open</button></th><th><button data-g="c">Stocks</button></th><th class="name">Top stock</th></tr></thead><tbody id="srows"></tbody></table></div>
+<div class="scroll" id="moT" hidden><table><thead><tr><th class="name"><button data-m="n">Sector</button></th><th><button data-m="net">Net, ₹ cr</button></th><th><button data-m="inn">In rising stocks</button></th><th><button data-m="out">In falling stocks</button></th><th><button data-m="tot">Total traded</button></th><th><button data-m="us">Of a usual day</button></th><th class="name">Most traded stock</th></tr></thead><tbody id="mrows"></tbody></table></div>
+<style>#moT td.name button{border:0;background:none;padding:0;min-height:0;border-radius:4px;font-weight:600;color:var(--accent);text-decoration:underline;text-align:left;white-space:normal}</style>
+<p id="mnote" class="note" hidden>This is an estimate. Only the money traded in each stock is known, not who bought or sold. So: Net = money traded in stocks that closed up, minus money traded in stocks that closed down. "Of a usual day" compares that day with the middle one of the 20 trading days before it. Tap a sector to see its stocks, most money first.</p>
+<p id="snote" class="note" hidden>Each gain is the middle (median) stock of the sector, so one big mover cannot lift a whole sector. Small sectors swing more, so check the number of stocks. Tap a sector to see its stocks.</p>
+<button id="more" hidden>Show next 20</button>
+<p class="note">How each day looked after the market closed. Opening gain = that day's open against the close of the day before. It covers the stocks on Sector Atlas today, so companies that have left NSE since then are missing. Sectors are today's. Market cap is an estimate from today's number of shares, and money traded is the closing price × shares traded. For stocks that later split or gave bonus shares, older money amounts can be far too low (being corrected). Prices are adjusted for later splits and bonuses, so they can differ from what was on the screen that day; the gains are right. <b>!</b> marks a stock that opened more than 20.5% away from its last close: often a company split into two or a long trading halt, not a real move. Tap a name for its chart today. Tap a column heading to sort it. Not investment advice.</p>
+</main>
+<script type="module">{
+const $=i=>document.getElementById(i),F=['mc','tv','lo','hi','sec','mx'],live=new Map();
+let info=new Map(),site=new Map(),key='gap',asc=false,view='st',gk='now',ga=false,mk='net',ma=false,pick='',hi=0,shown=20,day='',days=[],syms=[],busy=0,loaded=false;
+const save=()=>{try{localStorage.sapast=JSON.stringify([key,...F.slice(0,5).map(i=>$(i).value),asc,view,$('mx').value,day])}catch{}};
+const num=i=>{const v=$(i).value.trim();return v===''||isNaN(v)?null:+v};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=(v,d=2)=>v.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pc=v=>`<span class="${v>0?'up':v<0?'dn':''}">${v>0?'+':v<0?'−':''}${f(Math.abs(v))}%</span>`;
+function list(any){
+  const mc=num('mc'),mx=num('mx'),tv=num('tv'),lo=num('lo'),hi=num('hi'),sec=any?'':$('sec').value,L=[];
+  for(const r of live.values()){const i=info.get(r.s);
+    if((mc!=null&&!(r.mc>=mc))||(mx!=null&&(r.mc==null||r.mc>mx))||(tv!=null&&r.v<tv)||(lo!=null&&r.gap<lo)||(hi!=null&&r.gap>hi)||(sec&&i.sec!==sec))continue;L.push(r)}
+  const g=r=>key==='mc'?r.mc??-1:key==='us'?(r.u?r.v/r.u:-1):r[key];
+  return L.sort((a,b)=>(asc?1:-1)*(key==='s'?(a.s<b.s?-1:1):g(a)-g(b)));
+}
+const med=a=>{a=a.slice().sort((x,y)=>x-y);const n=a.length>>1;return a.length%2?a[n]:(a[n-1]+a[n])/2};
+const sum=L=>({c:L.length,now:med(L.map(r=>r.now)),gap:med(L.map(r=>r.gap)),so:med(L.map(r=>r.so)),u:L.filter(r=>r.now>0).length,up:L.filter(r=>r.now>0).length/L.length*100,top:L.reduce((a,b)=>b.now>a.now?b:a)});
+function sectors(){
+  const L=list(true),m=new Map();for(const r of L){const n=info.get(r.s).sec;m.has(n)?m.get(n).push(r):m.set(n,[r])}
+  const G=[...m].map(([n,x])=>({n,...sum(x)})).sort((a,b)=>(ga?1:-1)*(gk==='n'?(a.n<b.n?-1:1):a[gk]-b[gk]));
+  document.querySelectorAll('[data-g]').forEach(b=>{const on=b.dataset.g===gk,t=b.closest('th');b.textContent=b.textContent.replace(/ [↓↑]$/,'')+(on?ga?' ↑':' ↓':'');on?t.setAttribute('aria-sort',ga?'ascending':'descending'):t.removeAttribute('aria-sort')});
+  $('all').hidden=!L.length;if(L.length){const a=sum(L);$('all').innerHTML=`<b>Whole list:</b> the middle stock closed ${pc(a.now)}, and ${f(a.u,0)} of ${f(a.c,0)} stocks (${f(a.up,0)}%) closed up.`}
+  $('srows').innerHTML=G.map(g=>`<tr><td class="name"><button data-sec="${esc(g.n)}">${esc(g.n)}</button></td><td><b>${pc(g.now)}</b></td><td>${g.u} of ${g.c} (${f(g.up,0)}%)<span class="mv"><i style="width:${g.up}%"></i></span></td><td>${pc(g.gap)}</td><td>${pc(g.so)}</td><td>${g.c}</td><td class="name">${esc(g.top.s)} ${pc(g.top.now)}</td></tr>`).join('')||(live.size?'<tr><td class="name" colspan="7">No stock fits these filters. Clear a box to see more.</td></tr>':'');
+}
+const cr=v=>`<span class="${v>0?'up':v<0?'dn':''}">${v>0?'+':v<0?'−':''}${f(Math.abs(v),Math.abs(v)<100?1:0)}</span>`,c0=v=>f(v,v<100?1:0);
+const flow=L=>{let inn=0,out=0,tot=0,a=0,b=0,top=L[0];for(const r of L){tot+=r.v;if(r.now>0)inn+=r.v;else if(r.now<0)out+=r.v;const u=r.u;if(u){a+=r.v;b+=u}if(r.v>top.v)top=r}return{inn,out,tot,net:inn-out,us:b?a/b*100:-1,top}};
+function money(){
+  const L=list(true),m=new Map();for(const r of L){const n=info.get(r.s).sec;m.has(n)?m.get(n).push(r):m.set(n,[r])}
+  const G=[...m].map(([n,x])=>({n,...flow(x)})).sort((a,b)=>(ma?1:-1)*(mk==='n'?(a.n<b.n?-1:1):a[mk]-b[mk]));
+  document.querySelectorAll('[data-m]').forEach(b=>{const on=b.dataset.m===mk,t=b.closest('th');b.textContent=b.textContent.replace(/ [↓↑]$/,'')+(on?ma?' ↑':' ↓':'');on?t.setAttribute('aria-sort',ma?'ascending':'descending'):t.removeAttribute('aria-sort')});
+  $('all').hidden=!L.length;if(L.length){const a=flow(L);$('all').innerHTML=`<b>Whole list:</b> ₹${f(a.tot,0)} cr traded. ₹${f(a.inn,0)} cr in rising stocks, ₹${f(a.out,0)} cr in falling stocks, net <b>${cr(a.net)} cr</b>.`}
+  $('mrows').innerHTML=G.map(g=>`<tr><td class="name"><button data-sec="${esc(g.n)}">${esc(g.n)}</button></td><td><b>${cr(g.net)}</b></td><td>${c0(g.inn)}</td><td>${c0(g.out)}</td><td>${c0(g.tot)}</td><td>${g.us<0?'–':f(g.us,0)+'%'}</td><td class="name">${esc(g.top.s)} ₹${c0(g.top.v)} cr ${pc(g.top.now)}</td></tr>`).join('')||(live.size?'<tr><td class="name" colspan="7">No stock fits these filters. Clear a box to see more.</td></tr>':'');
+}
+const norm=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'');
+function match(){
+  const t=norm($('q').value);if(!t)return[];const o=[];
+  for(const i of info.values()){const a=norm(i.s),b=norm(i.n||''),k=a===t?0:a.startsWith(t)?1:b.startsWith(t)?2:a.includes(t)?3:b.includes(t)?4:9;if(k<9)o.push([k,-(live.get(i.s)?.mc||0),i])}
+  return o.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,8).map(x=>x[2]);
+}
+function suggest(){const M=match();hi=Math.min(hi,Math.max(0,M.length-1));$('sug').hidden=!$('q').value.trim();$('sug').innerHTML=M.map((i,n)=>`<button data-pick="${esc(i.s)}" class="${n===hi?'on':''}"><b>${esc(i.s)}</b> <small>${esc(i.n||'')} · ${esc(i.sec)}</small></button>`).join('')||'<p style="padding:10px 14px">No stock matches this.</p>'}
+const rank=(L,g,r)=>L.filter(x=>g(x)>g(r)).length+1;
+function card(){
+  const C=$('card');C.hidden=!pick;if(!pick)return;const i=info.get(pick),r=live.get(pick);
+  const head=`<div class="top"><div><h2><a href="https://tradingcharts.co/terminal?symbol=${encodeURIComponent(pick)}" target="_blank" rel="noopener">${esc(pick)}</a></h2><p>${esc([i.n,i.sec,i.sub].filter(Boolean).join(' · '))}${r?.mc==null?'':' · MCap that day ₹'+f(r.mc,0)+' cr'}</p></div><button data-shut>Close</button></div>`;
+  if(!r){C.innerHTML=head+`<p class="say">${busy?'Loading…':'No trade in this stock on '+nice(day)+', or it was not listed yet.'}</p>`;return}
+  const L=[...live.values()],P=L.filter(x=>info.get(x.s).sec===i.sec),a=sum(L),b=sum(P),fa=flow(L),fb=flow(P);
+  const by=new Map();for(const x of L){const n=info.get(x.s).sec;by.has(n)?by.get(n).push(x):by.set(n,[x])}
+  const G=[...by.values()].map(x=>med(x.map(y=>y.now))),sr=G.filter(x=>x>b.now).length+1;
+  const n1=rank(L,x=>x.now,r),n2=rank(P,x=>x.now,r),n3=rank(L,x=>x.v,r),us=r.u?r.v/r.u*100:null,beat=Math.round(L.filter(x=>x.now<r.now).length/L.length*100),t=r.now>0?'up':r.now<0?'down':'flat';
+  const w=[`It closed ${t}${r.now?' '+f(Math.abs(r.now))+'%':''} and did better than ${beat}% of all stocks.`,
+    Math.abs(r.so)<.005?'It closed at its opening price.':r.so>0?`It rose ${f(r.so)}% after it opened.`:`It fell ${f(-r.so)}% after it opened.`,
+    P.length<2?'':r.now>b.now?`It was stronger than its sector (middle stock ${b.now>0?'+':b.now<0?'−':''}${f(Math.abs(b.now))}%).`:r.now<b.now?`It was weaker than its sector (middle stock ${b.now>0?'+':b.now<0?'−':''}${f(Math.abs(b.now))}%).`:'It moved in line with its sector.',
+    us==null?'':`It traded ${f(us,0)}% of a usual day.`];
+  const d=(k,v,x)=>`<div><dt>${k}</dt><dd>${v}<small>${x}</small></dd></div>`;
+  C.innerHTML=head+`<p class="say">${w.filter(Boolean).join(' ')}</p><dl>`+
+    d('Gain at close',pc(r.now),`closed at ₹${f(r.p)}, day before ₹${f(r.pc)}`)+d('Opening gain',pc(r.gap),`opened at ₹${f(r.o)}`)+d('After open',pc(r.so),`rank ${f(rank(L,x=>x.so,r),0)} of ${f(L.length,0)}`)+
+    d('Rank by gain',`${f(n1,0)} of ${f(L.length,0)}`,`in its sector: ${n2} of ${P.length}`)+
+    d('Money traded',`₹${f(r.v)} cr`,`rank ${f(n3,0)} of ${f(L.length,0)} by money`)+d('Of a usual day',us==null?'–':f(us,0)+'%',r.u?`usual day ₹${f(r.u)} cr`:'usual day not known')+
+    d('Its sector',esc(i.sec),`rank ${sr} of ${G.length} by gain, ${b.u} of ${b.c} stocks up`)+d('Sector money, net',cr(fb.net)+' cr',`₹${c0(fb.tot)} cr traded in the sector`)+'</dl>';
+}
+function choose(s){pick=s;$('q').value='';$('sug').hidden=true;card()}
+function draw(){
+  card();
+  const se=view!=='st';document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  $('stT').hidden=se;$('seT').hidden=$('snote').hidden=view!=='se';$('moT').hidden=$('mnote').hidden=view!=='mo';if(!se)$('all').hidden=true;$('sec').closest('label').hidden=se;document.querySelectorAll('#tabs [data-k]').forEach(b=>b.hidden=se);
+  if(view==='se')sectors();if(view==='mo')money();
+  document.querySelectorAll('#tabs [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===key));
+  document.querySelectorAll('[data-h]').forEach(b=>{const on=b.dataset.h===key,t=b.closest('th');b.textContent=b.textContent.replace(/ [↓↑]$/,'')+(on?asc?' ↑':' ↓':'');b.title=on?'Press to turn the order around':'Sort by this column';on?t.setAttribute('aria-sort',asc?'ascending':'descending'):t.removeAttribute('aria-sort')});
+  const L=list();
+  $('rows').innerHTML=L.slice(0,shown).map(r=>{const i=info.get(r.s);return `<tr><td class="name"><a href="https://tradingcharts.co/terminal?symbol=${encodeURIComponent(r.s)}" target="_blank" rel="noopener">${esc(r.s)}</a><small>${esc(i.sec)}</small></td><td>${Math.abs(r.gap)>20.5?'<b title="Unusual jump, see the note below">!</b> ':''}<b>${pc(r.gap)}</b></td><td>${pc(r.now)}</td><td>${pc(r.so)}</td><td>${f(r.pc)}</td><td>${f(r.o)}</td><td>${f(r.p)}</td><td>${f(r.v)}</td><td>${r.u?f(r.v/r.u*100,0)+'%':'–'}</td><td>${r.mc==null?'–':f(r.mc,0)}</td></tr>`}).join('')||(live.size?'<tr><td class="name" colspan="10">No stock fits these filters. Clear a box to see more.</td></tr>':'');
+  const on=F.some(i=>$(i).value!==''&&!(se&&i==='sec')),W=se?list(true):L;$('fil').hidden=!on||!live.size;
+  $('fil').firstChild.textContent=`Filters are on: ${f(W.length,0)} of ${f(live.size,0)} stocks fit`+($('sec').value&&!se?`, only ${$('sec').value}`:'')+'.';
+  $('more').hidden=se||L.length<=shown;$('more').textContent=`Show next 20 (${Math.min(shown,L.length)} of ${L.length} shown)`;
+}
+function say(t){$('status').textContent=t}
+const nice=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const near=d=>{let i=days.length-1;while(i>0&&days[i]>d)i--;return i};     // that day, or the last trading day before it
+let extra={},cache=new Map();
+async function file(d){
+  if(!cache.has(d)){const r=await fetch(`data/past/${d.slice(0,4)}/${d}.bin`);if(!r.ok)throw 0;
+    cache.set(d,await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json());if(cache.size>40)cache.delete(cache.keys().next().value)}
+  return cache.get(d);
+}
+async function open(want,set=true){
+  const n=++busy,i=near(want),d=days[i];say('Loading '+nice(d)+'…');if(set)$('date').value=d;
+  try{
+    const j=await file(d);if(n!==busy)return;live.clear();let k=0;
+    j.s.forEach((step,x)=>{k+=step;const s=syms[k];if(!info.has(s))return;
+      const pc=j.p[x]/100,o=(j.p[x]+j.o[x])/100,p=(j.p[x]+j.c[x])/100;if(!(pc>0))return;
+      const e=extra.sh[s];let sh=e||null;for(const [ex,m] of extra.splits[s]||[])if(sh&&d>=ex)sh*=m;
+      live.set(s,{s,o,pc,p,v:j.v[x]||0,u:j.u[x],mc:sh?sh*p/1e7:null,gap:(o/pc-1)*100,now:(p/pc-1)*100,so:(p/o-1)*100})});
+    day=d;busy=0;const L=[...live.values()],up=L.filter(r=>r.now>0).length;
+    $('dname').textContent=nice(d);$('prev').disabled=i===0;$('next').disabled=i===days.length-1;
+    say((want>days[days.length-1]?`The newest day saved is ${nice(d)}. `:want<days[0]?`The oldest day is ${nice(d)}. `:want!==d?`The market was closed on ${nice(want)}, so this is the last trading day before it. `:'')+`${f(up,0)} of ${f(L.length,0)} stocks closed up.`);
+    save();draw();if(i>0)file(days[i-1]).catch(()=>{});if(i<days.length-1)file(days[i+1]).catch(()=>{});
+  }catch(e){if(n===busy){busy=0;say('This day did not load. Check your internet and try again.')}}
+}
+let wait=0;$('date').onchange=()=>{clearTimeout(wait);wait=setTimeout(()=>{const v=$('date').value;if(/^(19|20)\d\d-/.test(v))open(v,false)},700)};   // let a typed date be finished first
+$('prev').onclick=()=>open(days[Math.max(0,near(day)-1)]);$('next').onclick=()=>open(days[Math.min(days.length-1,near(day)+1)]);
+$('tabs').onclick=e=>{const k=e.target.dataset?.k;if(k){key=k;asc=false;shown=20;save();draw()}};
+document.querySelector('thead').onclick=e=>{const k=e.target.dataset?.h;if(k){if(k===key)asc=!asc;else{key=k;asc=k==='s'}shown=20;save();draw()}};
+$('q').oninput=()=>{hi=0;suggest()};$('q').onfocus=()=>{if($('q').value.trim())suggest()};
+$('q').onkeydown=e=>{const M=match();if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+M.length)%(M.length||1);suggest()}else if(e.key==='Enter'&&M[hi]){choose(M[hi].s)}else if(e.key==='Escape')$('sug').hidden=true};
+$('sug').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)choose(b.dataset.pick)};
+document.addEventListener('click',e=>{if(!e.target.closest('#find'))$('sug').hidden=true});
+$('card').onclick=e=>{if('shut' in e.target.dataset){pick='';card()}};
+$('views').onclick=e=>{const v=e.target.dataset?.v;if(!v)return;view=v;save();draw()};
+$('seT').onclick=e=>{const g=e.target.dataset?.g,n=e.target.dataset?.sec;if(g){if(g===gk)ga=!ga;else{gk=g;ga=g==='n'}draw()}else if(n){$('sec').value=n;view='st';key='now';asc=false;shown=20;save();draw();frameElement?.scrollIntoView()}};
+$('moT').onclick=e=>{const g=e.target.dataset?.m,n=e.target.dataset?.sec;if(g){if(g===mk)ma=!ma;else{mk=g;ma=g==='n'}draw()}else if(n){$('sec').value=n;view='st';key='v';asc=false;shown=20;save();draw();frameElement?.scrollIntoView()}};
+$('clr').onclick=()=>{F.forEach(i=>$(i).value='');shown=20;save();draw()};
+$('more').onclick=()=>{shown+=20;draw()};
+F.forEach(i=>$(i).addEventListener('input',()=>{shown=20;save();draw()}));
+const bust='?d='+new Date().toISOString().slice(0,13),J=u=>fetch(u+bust).then(r=>{if(!r.ok)throw 0;return r.json()});
+try{
+  [days,syms,extra]=await Promise.all([J('data/past/days.json'),J('data/past/symbols.json'),J('data/past/shares.json')]);
+  for(const [s,t] of Object.entries(parent.TK))info.set(s,{s,sec:t.sec,sub:t.sub,n:extra.names[s]||''});
+  $('sec').append(...[...new Set([...info.values()].map(x=>x.sec))].sort().map(s=>new Option(s,s)));
+  let last='';try{const v=JSON.parse(localStorage.sapast||'null');if(v){key=document.querySelector(`[data-h="${v[0]}"]`)?v[0]:'gap';asc=v[6]===true;view=['se','mo'].includes(v[7])?v[7]:'st';F.slice(0,5).forEach((i,n)=>$(i).value=v[n+1]??'');$('mx').value=v[8]??'';last=v[9]||''}}catch{}
+  $('date').max=days[days.length-1];await open(last||days[days.length-1]);
+}catch(e){say('The past days did not load. Refresh the page once.')}
+new ResizeObserver(()=>{try{frameElement.style.height=Math.max(700,document.body.scrollHeight+4)+'px'}catch(e){}}).observe(document.body);
+new MutationObserver(()=>{document.documentElement.dataset.theme=parent.document.documentElement.dataset.theme||''}).observe(parent.document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}</script></body></html>
