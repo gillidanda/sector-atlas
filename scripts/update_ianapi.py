@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Yearly earnings, ROE and fund ownership from IndianAPI (stock.indianapi.in) -> data/ianapi.json.
 
-Used by update_canslim.py for the A (annual earnings + ROE) and I (institutional sponsorship) letters.
+Used for the earnings card, company names and new-listing industries.
 The Hobby plan allows 5,000 requests a month at 1 request a second, so each evening run fetches
 at most 400 stocks during the first load and 100 after that: first stocks never fetched, then stocks whose new quarterly results
 appeared in fund.js since their last fetch, then the oldest (every stock is refreshed about monthly).
