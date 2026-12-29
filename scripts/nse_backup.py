@@ -32,7 +32,7 @@ NSE_DATA = ROOT / "nse-data"
 USED = TMP / "nse_backup_used"
 CANDLES = TMP / "dhan_ohlc.pkl"                                       # read by all the scanners
 BHAV = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{}.csv"
-SERIES = ("EQ", "BE", "BZ")
+SERIES = ("EQ", "BE", "BZ", "RR")     # RR = REITs (Embassy, Brookfield, Bagmane)
 RATIOS = (1.5, 5 / 3, 2, 2.5, 3, 4, 5, 6, 7.5, 10, 11, 15, 20, 25, 50, 100)
 COLS = ["o", "h", "l", "c", "v", "prev"]
 
@@ -267,6 +267,7 @@ def compare(a, b, days=20):
     tail = lambda x: x[~x.index.duplicated(keep="last")].iloc[-days - 5:]      # Dhan can send a day twice
     p = pd.concat({s: tail(x) for s, x in a.items()})
     q = pd.concat({s: tail(x) for s, x in b.items()})
+    p.index.names = q.index.names = ["sym", "date"]                             # else pandas joins on one level only
     m = p.join(q, how="inner", rsuffix="_d")
     ok = {k: ((m[k] / m[k + "_d"] - 1).abs() < .005) for k in "ohlc"}
     off = m[~ok["c"]].index.get_level_values(0)

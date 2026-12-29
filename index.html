@@ -1745,6 +1745,10 @@ function buildNav(){
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
+    if(s==='movers'){   /* live page kept in Claude (needs the owner's NSE connection), opens in a new tab */
+      const v=document.createElement('button');v.dataset.slug='opening-gainers-live';v.title='Live, about 1 minute behind. Opens in Claude, in a new tab.';v.innerHTML='<span>Opening gainers</span><span class="c">Live ↗</span>';
+      v.addEventListener('click',e=>{e.stopPropagation();window.open('https://claude.ai/artifact/9iuXLDA2Ho13enw4RCmoSC','_blank','noopener')});nav.appendChild(v);
+    }
   });
   const sep=document.createElement('div');sep.className='navsep';nav.appendChild(sep);
   const all=document.createElement('button');
