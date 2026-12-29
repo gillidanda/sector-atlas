@@ -1373,6 +1373,9 @@ var OP=store.get('openers',null);const OPC={k:'og',asc:false,mc:null,tv:null};
 function opRead(h){const q=h.indexOf(';'),[day,t,k,asc]=h.slice(8,q).split(','),d={};if(q<0||!/^\d{4}-\d\d-\d\d$/.test(day)||!/^\d\d:\d\d$/.test(t))return false;
  h.slice(q+1).split('!').forEach(x=>{const a=x.split('~');let s='';try{s=decodeURIComponent(a[0])}catch(e){}const v=a.slice(1,5).map(Number);if(Object.prototype.hasOwnProperty.call(TK,s)&&v.length===4&&v.every(isFinite)&&v[0]>0&&v[1]>0&&v[2]>0)d[s]=v});
  if(!Object.keys(d).length)return false;OP={day,t,d};OPC.k=['og','on','oo'].includes(k)?k:'og';OPC.asc=asc==='1';store.set('openers',OP);return true}
+/* the same text squeezed (deflate, base64url) after a z, so the link can carry every stock */
+async function opUnzip(b){const u=Uint8Array.from(atob(b.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));if(u.length>4e5)throw 0;return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}
+function opShow(h){const ok=opRead(h);try{history.replaceState(null,'','#openers')}catch(e){}state.page='openers';state.sector=null;render();if(ok)opGrid()}
 function opSector(){return{n:'Opening gainers · '+(OP?fmtDate(OP.day)+', '+OP.t:''),s:[{n:'',x:Object.keys(OP?OP.d:{}).filter(s=>TK[s]&&state.caps.has(TK[s].cap)&&(OPC.mc==null||(mcOf(s)||0)>=OPC.mc)&&(OPC.tv==null||OP.d[s][3]>=OPC.tv)).map(s=>[s,TK[s].cap])}]}}
 function opTxt(s){const d=OP&&OP.d[s];if(!d)return '';const c=k=>{const v=gsVal(s,k);return '<b style="font-size:inherit;color:var('+(v<0?'--down':'--up')+')">'+fmtPct(v)+'</b>'},n=v=>'₹'+v.toLocaleString('en-IN');
  return 'Opened '+c('og')+' · at '+OP.t+' '+c('on')+' · since open '+c('oo')+' · last close '+n(d[1])+' → open '+n(d[0])+' → '+n(d[2])+' · ₹'+d[3].toLocaleString('en-IN')+' cr traded'}
@@ -1854,7 +1857,8 @@ if(darkMQ&&darkMQ.addEventListener)darkMQ.addEventListener('change',themeLabel);
 themeLabel();
 function fromHash(){
   const h=location.hash.slice(1);
-  if(h.startsWith('openers=')){const ok=opRead(h);try{history.replaceState(null,'','#openers')}catch(e){}state.page='openers';state.sector=null;render();if(ok)opGrid();return}
+  if(h.startsWith('openers=z')){opUnzip(h.slice(9)).then(t=>opShow('openers='+t)).catch(()=>opShow('openers='));return}
+  if(h.startsWith('openers=')){opShow(h);return}
   if(PAGES.includes(h)){state.page=h;state.sector=null}
   else{state.page='sectors';state.sector=(h&&h!=='all-sectors'&&DATA.some(s=>slug(s.n)===h))?h:null}
   render();
