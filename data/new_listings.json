@@ -107,7 +107,11 @@
   "ind": "Communications Equipment",
   "name": "Umiya Buildcon",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "new symbol of UMIYA-MRO",
+  "sec": "Telecom",
+  "grp": "Telecom Equipment & Networking",
+  "fixed": true,
+  "moved": "2026-12-29"
  },
  "MPDL": {
   "d": "2026-11-26",
@@ -258,8 +262,12 @@
   "d": "2026-12-17",
   "ind": null,
   "name": null,
-  "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "pending": false,
+  "note": "new symbol of TAJGVK",
+  "sec": "Services",
+  "grp": "Hotels & Hospitality",
+  "fixed": true,
+  "moved": "2026-12-29"
  },
  "LALBABA": {
   "d": "2026-12-17",
