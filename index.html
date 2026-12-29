@@ -294,7 +294,7 @@ const HZ={
   medium:{label:'Medium',main:'m',fast:'m',slow:'q',about:'the last month',tip:'Ranks by 1-month returns. Confirms moves that have lasted.'},
   long:{label:'Long',main:'h',fast:'q',slow:'h',about:'the last 6 months',tip:'Ranks by 6-month returns. The big-picture leaders.'}
 };
-const PAGES=['report','indices','screener','tradelyf','nextday','setups','canslim','earnings','staircase','rotation','orbit','range','movers','watchlist','guide','compare'];
+const PAGES=['report','indices','screener','tradelyf','nextday','setups','canslim','earnings','staircase','rotation','orbit','range','movers','openers','watchlist','guide','compare'];
 const savedHz=store.get('hz','medium');
 const state={sector:null,caps:new Set(['L','M','S']),q:'',open:new Set(),period:(HZ[savedHz]||HZ.medium).main,sort:'o',subsort:'size',gn:10,
   page:'sectors',hz:HZ[savedHz]?savedHz:'medium',flags:new Set(store.get('flags',[])),
@@ -317,7 +317,7 @@ function chipTitle(sym){
   return ' title="'+GK.map(k=>PLAB[k]+' '+(r[k]==null?'n/a':fmtPct(r[k]))).join(' | ')+'"';
 }
 const PK=['w','m','q','h'];
-const PSH={tw:'Week',tm:'Month',w:'1W',m:'1M',q:'3M',h:'6M',o:'Overall',S:'Strength',rg:'Tightest',rt:'Nearest the top',mv:'Most signs'};
+const PSH={tw:'Week',tm:'Month',w:'1W',m:'1M',q:'3M',h:'6M',o:'Overall',S:'Strength',rg:'Tightest',rt:'Nearest the top',mv:'Most signs',og:'Opening gain',on:'Gain now',oo:'Since open'};
 function med(a){a=a.slice().sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null}
 function aggr(list){
   const o={n:0};if(!PD)return o;
@@ -1182,13 +1182,13 @@ function gvFill(reset){
   const sec=GS.sec?gsSector(GS.sec):null;let k,all,n,headHTML;
   if(sec){
     k=GS.k;const FD=typeof FUND!=='undefined'?FUND.d:null;
-    const isMv=GS.sec==='mv:list',isRg=isMv||GS.sec==='rg:list';if(GS.mc&&!isRg&&!FD)loadFundOnce(()=>gvFill(true));
+    const isMv=GS.sec==='mv:list',isOp=GS.sec==='op:list',isRg=isList(GS.sec);if(GS.mc&&!isRg&&!FD)loadFundOnce(()=>gvFill(true));
     all=gsStocks(sec).filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&tvOk(t[0])&&rwOk(t[0])&&(!GS.mc||(FD&&(mcOf(t[0])||0)>=GS.mc))).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k));
     if(GS.mc&&!FD)all=[];
     if(isRg){all=rgPick(gsStocks(sec),k);var thAll=all;all=themeApply(all)}
     n=Math.min(GS.n,all.length);
-    headHTML='<div class="gvh"><b>'+esc(sec.n)+' · '+(isRg?all.length:gsStocks(sec).length)+' stocks</b><div class="pt" role="group" aria-label="Rank by">'+(isMv?['mv']:isRg?['rg','rt']:[]).concat(GK,isRg?[]:'o').map(p=>'<button type="button" data-gvk="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button>').join('')+'</div>'+
-      (isMv?mvBox():isRg?rgBox():'<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>')+adrBox()+
+    headHTML='<div class="gvh"><b>'+esc(sec.n)+' · '+(isRg?all.length:gsStocks(sec).length)+' stocks</b><div class="pt" role="group" aria-label="Rank by">'+(isMv?['mv']:isOp?['og','on','oo']:isRg?['rg','rt']:[]).concat(GK,isRg?[]:'o').map(p=>'<button type="button" data-gvk="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button>').join('')+'</div>'+
+      (isMv?mvBox():isOp?opBox():isRg?rgBox():'<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Leave empty for all.">Min MCap ₹ <input id="gvsmc" type="number" min="0" step="100" inputmode="numeric" placeholder="any" value="'+(GS.mc||'')+'" style="width:90px"> cr</label>')+adrBox()+
       '<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div>'+(isRg?'<div class="gvth" style="padding:4px 14px 0"></div>':'')+'<div class="gvg"></div><div class="gvf"></div>';
   }else{
     k=state.period;all=(GV&&GV.k===k?GV.all:[]).filter(t=>adrOk(t[0])&&retOk(t[0],k)&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&tvOk(t[0])&&rwOk(t[0]));var thAll=all;all=themeApply(all);n=Math.min(state.gn,all.length);headHTML=null;
@@ -1204,7 +1204,7 @@ function gvFill(reset){
   {const th=ov.querySelector('.gvth');if(th)th.innerHTML=sec&&!isList(GS.sec)?'':themeStrip(typeof thAll!=='undefined'?thAll:all)}
   const g=ov.querySelector('.gvg');
   for(let i=g.children.length;i<n;i++){
-    const s=all[i][0],m=TK[s],isRg=isList(GS.sec),lt=GS.sec==='mv:list'?mvTxt:rgTxt,sk=k==='rg'||k==='rt'||k==='mv'?'q':k,v=sec?gsVal(s,sk):PD[s][k];
+    const s=all[i][0],m=TK[s],isRg=isList(GS.sec),lt=GS.sec==='mv:list'?mvTxt:GS.sec==='op:list'?opTxt:rgTxt,sk=k==='rg'||k==='rt'||k==='mv'?'q':k,v=sec?gsVal(s,sk):PD[s][k];
     const d=document.createElement('article');d.className='gvc';
     d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(ADR&&ADR[s]!=null?' · ADR '+ADR[s].toFixed(1)+'%':'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+(isRg&&lt(s)?' · '+lt(s):'')+'</span><span class="rt"'+(isRg&&v<0?' style="color:var(--down)"':'')+'>'+(sec?PSH[sk]+' ':'')+(v==null?'–':fmtPct(v))+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><button type="button" class="gve" data-gver="'+esc(s)+'" aria-expanded="false">Earnings</button><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
     g.appendChild(d);gvObs.observe(d);
@@ -1310,7 +1310,7 @@ function gvClick(e){
   const qx=e.target.closest('.gvqx');if(qx){const c=qx.closest('.gvc');c.querySelector('.gvd').value='';c.querySelector('.gvq').innerHTML='';return}
   if(e.target.closest('[data-gvclose]')){gvClose();return}
   if(e.target.closest('[data-gvmore]')){if(GS.sec){GS.n+=10;gvFill(false)}else{state.gn+=10;render();gvFill(false)}return}
-  const gk=e.target.closest('[data-gvk]');if(gk){GS.k=gk.dataset.gvk;if(GS.sec==='rg:list'){RGC.k=GS.k;state.gn=10}if(GS.sec==='mv:list'){MVC.k=GS.k;state.gn=10}GS.n=10;gvFill(true);return}
+  const gk=e.target.closest('[data-gvk]');if(gk){GS.k=gk.dataset.gvk;if(GS.sec==='rg:list'){RGC.k=GS.k;state.gn=10}if(GS.sec==='mv:list'){MVC.k=GS.k;state.gn=10}if(GS.sec==='op:list'){OPC.k=GS.k;state.gn=10}GS.n=10;gvFill(true);return}
   const p=e.target.closest('[data-gvp]');if(p){state.period=p.dataset.gvp;state.gn=10;render();gvFill(true)}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')gvClose()});
@@ -1392,7 +1392,7 @@ function rgTxt(s){const r=RGM[s];if(!r||r.w==null)return '';const n=v=>'₹'+v.t
  if(r.vol<=.7)t.push('quiet volume');
  return '<span style="display:inline-block;margin-right:10px;white-space:nowrap">Range <b style="font-size:inherit">'+n(r.lo)+' – '+n(r.hi)+'</b> ('+r.w.toFixed(1)+'% wide)</span> <span title="Where the price is inside its range: left = bottom, right = top" style="display:inline-block;position:relative;width:90px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:8px"><i style="position:absolute;top:-3px;left:calc('+p+'% - 5px);width:11px;height:11px;border-radius:50%;background:var('+(r.st==='up'||r.pos>=75?'--up':r.pos<=25?'--down':'--muted')+')"></i></span> <span>'+
  (r.st==='up'?'<b style="font-size:inherit;color:var(--up)">broke out '+(r.ago===0?'today':r.ago===1?'1 day ago':r.ago+' days ago')+'</b>':r.pos>=75?'near the top':r.pos<=25?'near the bottom':'in the middle')+(t.length?' · '+t.join(' · '):'')+'</span>'}
-function rgPick(pool,k){return pool.filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&tvOk(t[0])&&rwOk(t[0])).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k))}
+function rgPick(pool,k){return pool.filter(t=>gsVal(t[0],k)!=null&&adrOk(t[0])&&pfOk(t[0])&&emaOk(t[0])&&dhOk(t[0])&&floOk(t[0])&&tvOk(t[0])&&rwOk(t[0])).sort((a,b)=>gsVal(b[0],k)-gsVal(a[0],k)).map((t,i,L)=>state.page==='openers'&&OPC.asc?L[L.length-1-i]:t)}
 function rgBox(){return '<label class="sectag" title="Stocks whose highest and lowest price of the last so many trading days are not more than this % apart. Empty = no limit.">Range: last <input id="rg-wk" type="number" min="1" step="1" placeholder="any" value="'+(RGC.wk==null?'':RGC.wk)+'" style="width:52px" aria-label="Number of trading days"> days, not more than <input id="rg-w" type="number" min="0" step="any" placeholder="any" value="'+(RGC.w==null?'':RGC.w)+'" style="width:56px"> %'+(RGD?rwNote(RGC.wk||0,RGD.max||260):'')+'</label>'+
  '<label class="sectag" title="Show only companies worth at least this much (market cap, ₹ crore). Empty = all.">Min MCap ₹ <input id="rg-mc" type="number" min="0" step="100" placeholder="any" value="'+(RGC.mc||'')+'" style="width:80px"> cr</label>'}
 function rangeHTML(){
@@ -1422,7 +1422,7 @@ document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id!=='r
 
 /* ---------- Big movers page (data/movers.json, built daily by scripts/update_ranges.py) ----------
    Rules come from the 2015-2026 study of 4,380 moves of 50%+ in 2 months and 9,592 moves of 20%+ in 5 days. */
-const isList=x=>x==='rg:list'||x==='mv:list';
+const isList=x=>x==='rg:list'||x==='mv:list'||x==='op:list';
 var MVD=null,MVL=false;
 var MVC={st:'rest',k:'mv',lo:500,hi:5000};   /* market cap limits in ₹ crore; null = no limit */
 const MV_T=[
@@ -1472,6 +1472,40 @@ document.addEventListener('click',e=>{const q=x=>e.target.closest&&e.target.clos
 document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id!=='mv-lo'&&id!=='mv-hi')return;const n=parseFloat(e.target.value),v=isNaN(n)?null:Math.abs(n);
  if(id==='mv-lo')MVC.lo=v;else MVC.hi=v;GS.n=10;state.gn=10;render();if(document.querySelector('#gvPop .gvg'))gvFill(true)});
 
+/* ---------- Opening gainers page ----------
+   Today's list comes from the live page in Claude (it needs the owner's NSE connection), inside the link:
+   #openers=YYYY-MM-DD,HH:MM,sort,lowest first;SYMBOL~open~last close~price~crore traded!...   Kept in this browser until a newer list arrives. */
+const OP_LIVE='https://claude.ai/artifact/9iuXLDA2Ho13enw4RCmoSC';
+var OP=store.get('openers',null);const OPC={k:'og',asc:false,mc:null,tv:null};
+function opRead(h){const q=h.indexOf(';'),[day,t,k,asc]=h.slice(8,q).split(','),d={};if(q<0||!/^\d{4}-\d\d-\d\d$/.test(day)||!/^\d\d:\d\d$/.test(t))return false;
+ h.slice(q+1).split('!').forEach(x=>{const a=x.split('~');let s='';try{s=decodeURIComponent(a[0])}catch(e){}const v=a.slice(1,5).map(Number);if(Object.prototype.hasOwnProperty.call(TK,s)&&v.length===4&&v.every(isFinite)&&v[0]>0&&v[1]>0&&v[2]>0)d[s]=v});
+ if(!Object.keys(d).length)return false;OP={day,t,d};OPC.k=['og','on','oo'].includes(k)?k:'og';OPC.asc=asc==='1';store.set('openers',OP);return true}
+function opSector(){return{n:'Opening gainers · '+(OP?fmtDate(OP.day)+', '+OP.t:''),s:[{n:'',x:Object.keys(OP?OP.d:{}).filter(s=>TK[s]&&state.caps.has(TK[s].cap)&&(OPC.mc==null||(mcOf(s)||0)>=OPC.mc)&&(OPC.tv==null||OP.d[s][3]>=OPC.tv)).map(s=>[s,TK[s].cap])}]}}
+function opTxt(s){const d=OP&&OP.d[s];if(!d)return '';const c=k=>{const v=gsVal(s,k);return '<b style="font-size:inherit;color:var('+(v<0?'--down':'--up')+')">'+fmtPct(v)+'</b>'},n=v=>'₹'+v.toLocaleString('en-IN');
+ return 'Opened '+c('og')+' · at '+OP.t+' '+c('on')+' · since open '+c('oo')+' · last close '+n(d[1])+' → open '+n(d[0])+' → '+n(d[2])+' · ₹'+d[3].toLocaleString('en-IN')+' cr traded'}
+function opBox(){const f=(id,v,l,u)=>'<label class="sectag">'+l+' <input id="'+id+'" type="number" min="0" step="any" placeholder="any" value="'+(v==null?'':v)+'" style="width:76px"> '+u+'</label>';
+ return '<button type="button" class="more" style="margin:0;padding:4px 12px" data-opasc="1" title="Turn the order around">'+(OPC.asc?'↑ Lowest first':'↓ Highest first')+'</button>'+f('op-mc',OPC.mc,'Min MCap ₹','cr')+f('op-tv',OPC.tv,'Traded today from ₹','cr')}
+function openersHTML(){
+ const k=OPC.k,today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),old=OP&&OP.day!==today;
+ let h='<section class="perf" aria-label="Opening gainers"><div class="perf-h"><div><div class="perf-t">Opening gainers</div><div class="perf-asof">Stocks that opened highest above their last close.'+(OP?' List of '+fmtDate(OP.day)+', '+OP.t+'.':'')+'</div></div>'+
+  '<div class="pt" style="flex-wrap:wrap;overflow:visible" role="group" aria-label="Sort by">'+['og','on','oo'].map(p=>'<button type="button" data-opk="'+p+'" aria-pressed="'+(p===k)+'">'+PSH[p]+'</button>').join('')+'<button type="button" data-opgrid="1" title="See this list as live charts, in the same order">▦ Grid view</button></div></div>'+
+  '<p style="margin:8px 0"><a class="more" style="display:inline-block;margin:0;text-decoration:none" href="'+OP_LIVE+'" target="_blank" rel="noopener">'+(OP&&!old?'Update the list ↗':'Get today\'s list ↗')+'</a> <span class="perf-asof">Opens the live page. There, press <b>▦ Grid view on my website</b> to bring the list here.</span></p>';
+ if(!OP)return h+'<p class="empty">No list yet. Press the button above during market hours.</p></section>';
+ if(typeof FUND==='undefined'){loadFundOnce(()=>{render();if(document.querySelector('#gvPop .gvg'))gvFill(true)});GV=null;return h+'<p class="empty">Loading company sizes…</p></section>'}
+ if(old)h+='<p style="margin:4px 0;font-weight:600;color:var(--down)">This is an older list, from '+fmtDate(OP.day)+'.</p>';
+ h+='<div class="scr" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0 2px">'+opBox()+adrBox()+'</div>';
+ const pool=gsStocks(opSector()),all=rgPick(pool,k);{const S=thSel();if(S&&!pool.some(t=>thKey(TK[t[0]],S.lv)===S.k))THSEL=null}
+ const strip=themeStrip(all),shown=themeApply(all),rows=shown.slice(0,state.gn);GV={k:'op',all};
+ h+=(strip?'<div id="thstrip">'+strip+'</div>':'')+'<p class="perf-asof" style="margin:8px 0 0"><b>'+shown.length+' stocks</b></p>';
+ if(!rows.length)return h+'<p class="empty">No stocks for this selection.</p></section>';
+ return h+'<ol class="gl">'+rows.map((t,i)=>{const s=t[0],m=TK[s],v=gsVal(s,k),mc=mcOf(s);
+  return '<li><span class="rk">'+(i+1)+'</span><span>'+flagBtn(s)+'<a class="tk" href="https://www.screener.in/company/'+encodeURIComponent(s)+'/" target="_blank" rel="noopener">'+esc(s)+'</a>'+chartBtn(s)+'<span class="ss">'+esc(m.sub)+' · '+CAPN[m.cap]+(mc!=null?' · MCap ₹'+Math.round(mc).toLocaleString('en-IN')+' cr':'')+'</span></span><span class="px">₹'+OP.d[s][2].toLocaleString('en-IN')+'</span><span class="rt"'+(v<0?' style="color:var(--down)"':'')+'>'+fmtPct(v)+'</span><span class="ss" style="grid-column:2/-1;margin:-2px 0 3px 8px">'+opTxt(s)+'</span></li>'}).join('')+'</ol>'+
+  (shown.length>rows.length?'<button type="button" class="more" data-more="1">Show next 10 ('+rows.length+' of '+shown.length+' shown)</button>':'')+'</section>'}
+function opGrid(){if(!OP)return;GS.sec='op:list';GS.k=OPC.k;GS.n=10;gvOpen()}
+document.addEventListener('click',e=>{const q=x=>e.target.closest&&e.target.closest(x),b=q('[data-opk]'),re=()=>{GS.n=10;state.gn=10;render();if(document.querySelector('#gvPop .gvg'))gvFill(true)};
+ if(b){OPC.k=b.dataset.opk;re()}else if(q('[data-opasc]')){OPC.asc=!OPC.asc;re()}else if(q('[data-opgrid]'))opGrid()});
+document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id!=='op-mc'&&id!=='op-tv')return;const n=parseFloat(e.target.value);OPC[id.slice(3)]=isNaN(n)?null:Math.abs(n);GS.n=10;state.gn=10;render();if(document.querySelector('#gvPop .gvg'))gvFill(true)});
+
 function emaToggle(){GS.emOpen=!GS.emOpen;const p=document.getElementById('gvemapanel');if(p)p.remove();if(GS.emOpen)document.body.insertAdjacentHTML('beforeend',emaPanelHTML())}
 function retOk(s,k){return scrOk(s,k)}
 function retBox(){const v=x=>x==null?'':x;return '<label class="sectag" title="Gain up to: hide stocks that rose more than this in the chosen period. Fall no more than: hide stocks that fell more than this (type 20 for 20%).">Gain up to <input id="gvscmax" type="number" min="0" step="any" placeholder="any" value="'+v(SCR.max)+'" style="width:64px"> % &nbsp; Fall no more than <input id="gvscmin" type="number" step="any" placeholder="any" value="'+v(SCR.min)+'" style="width:64px"> %</label>'}
@@ -1488,9 +1522,9 @@ fetch('data/adr.json?v=2&d='+new Date().toISOString().slice(0,10)).then(r=>r.jso
 fetch('data/float.json?d='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(j=>{FLO=j.f||null;const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);else render()}).catch(()=>{});
 fetch('data/emas.json?v=2&d='+new Date().toISOString().slice(0,10)).then(r=>r.json()).then(j=>{EMA=j.e||null;EMAW=j.w||null;const ov=document.getElementById('gvPop');if(ov&&ov.querySelector('.gvg'))gvFill(true);else render()}).catch(()=>{});
 const mcOf=s=>{const f=typeof FUND!=='undefined'&&FUND.d[s],p=PD&&PD[s];return f&&f.sh&&p&&p.p?f.sh*p.p/1e7:null};
-function gsSector(sl){if(sl==='mv:list')return mvSector();if(sl==='rg:list')return rgSector();if(sl&&sl.startsWith('ix:')){const nm=sl.slice(3),r=(typeof IXD!=='undefined'&&IXD?IXD.g.flatMap(g=>g.x):[]).find(x=>x.n===nm);if(!r||!r.k)return null;return{n:nm,s:[{n:'',x:r.k.filter(t=>TK[t]).map(t=>[t,TK[t].cap])}]}}const r=CUR.sec.find(x=>slug(x.sec.n)===sl);return r?r.sec:null}
+function gsSector(sl){if(sl==='mv:list')return mvSector();if(sl==='op:list')return opSector();if(sl==='rg:list')return rgSector();if(sl&&sl.startsWith('ix:')){const nm=sl.slice(3),r=(typeof IXD!=='undefined'&&IXD?IXD.g.flatMap(g=>g.x):[]).find(x=>x.n===nm);if(!r||!r.k)return null;return{n:nm,s:[{n:'',x:r.k.filter(t=>TK[t]).map(t=>[t,TK[t].cap])}]}}const r=CUR.sec.find(x=>slug(x.sec.n)===sl);return r?r.sec:null}
 function gsStocks(sec){const o=[];sec.s.forEach(y=>y.x.forEach(t=>{if(state.caps.has(t[1]))o.push(t)}));return o}
-function gsVal(s,k){if(k==='mv'){const n=mvSigns(s).length;return PD[s]?n*1e4+(PD[s].q||0):null}if(k==='rg'||k==='rt'){const r=RGM[s];return !r?null:r.w==null?(PD[s].q==null?-1e9:PD[s].q):k==='rg'?-r.w:r.pos}const r=PD&&PD[s];if(!r)return null;if(k!=='o')return r[k];const v=['w','m','q','h'].map(x=>r[x]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function gsVal(s,k){if(k==='og'||k==='on'||k==='oo'){const d=OP&&OP.d[s];return !d?null:((k==='og'?d[0]/d[1]:k==='on'?d[2]/d[1]:d[2]/d[0])-1)*100}if(k==='mv'){const n=mvSigns(s).length;return PD[s]?n*1e4+(PD[s].q||0):null}if(k==='rg'||k==='rt'){const r=RGM[s];return !r?null:r.w==null?(PD[s].q==null?-1e9:PD[s].q):k==='rg'?-r.w:r.pos}const r=PD&&PD[s];if(!r)return null;if(k!=='o')return r[k];const v=['w','m','q','h'].map(x=>r[x]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 document.addEventListener('click',e=>{
   if(e.target.closest&&e.target.closest('[data-emabtn]')){emaToggle();return}
   if(e.target.closest&&e.target.closest('[data-pfbtn]')){pfToggle();return}
@@ -1741,14 +1775,10 @@ function secTotal(sec){return sec.s.reduce((a,y)=>a+y.x.length,0)}
 
 function buildNav(){
   const nav=$('#nav');nav.innerHTML='';
-  [['report','Market report'],['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['staircase','Staircase'],['rotation','Rotation map'],['orbit','Sector orbit'],['range','4-week range'],['movers','Big movers'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
+  [['report','Market report'],['indices','Indices'],['screener','Stock screener'],['tradelyf','TradeLyf view'],['nextday','Next-day watchlist'],['setups','Momentum setups'],['canslim','CAN SLIM'],['earnings','Earnings'],['staircase','Staircase'],['rotation','Rotation map'],['orbit','Sector orbit'],['range','4-week range'],['movers','Big movers'],['openers','Opening gainers'],['watchlist','Watchlist'],['guide','How to use']].forEach(([s,l])=>{
     const b=document.createElement('button');b.dataset.slug=s;
     b.innerHTML='<span>'+l+'</span><span class="c"'+(s==='watchlist'?' id="wlc"':'')+'>'+(s==='watchlist'?(state.flags.size||''):s==='nextday'?(WT?WT.rows.filter(r=>r.gr==='A').length||'':''):s==='setups'?(SU?(SU.t.length+SU.e.length)||'':''):(s==='tradelyf'&&LIQS.size?LIQS.size.toLocaleString():''))+'</span>';
     nav.appendChild(b);
-    if(s==='movers'){   /* live page kept in Claude (needs the owner's NSE connection), opens in a new tab */
-      const v=document.createElement('button');v.dataset.slug='opening-gainers-live';v.title='Live, about 1 minute behind. Opens in Claude, in a new tab.';v.innerHTML='<span>Opening gainers</span><span class="c">Live ↗</span>';
-      v.addEventListener('click',e=>{e.stopPropagation();window.open('https://claude.ai/artifact/9iuXLDA2Ho13enw4RCmoSC','_blank','noopener')});nav.appendChild(v);
-    }
   });
   const sep=document.createElement('div');sep.className='navsep';nav.appendChild(sep);
   const all=document.createElement('button');
@@ -1815,7 +1845,7 @@ function render(){
   document.querySelectorAll('#hz button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hz===state.hz)));
   const wl=$('#wlc');if(wl)wl.textContent=state.flags.size||'';
   const view=$('#view');
-  const pages={report:reportHTML,indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,staircase:staircaseHTML,orbit:orbitHTML,range:rangeHTML,movers:moversHTML,guide:guideHTML,compare:compareHTML};
+  const pages={report:reportHTML,indices:indicesHTML,nextday:nextdayHTML,setups:setupsHTML,screener:screenerHTML,tradelyf:screenerHTML,watchlist:watchlistHTML,rotation:rotationHTML,canslim:canslimHTML,earnings:earningsHTML,staircase:staircaseHTML,orbit:orbitHTML,range:rangeHTML,movers:moversHTML,openers:openersHTML,guide:guideHTML,compare:compareHTML};
   if(pages[state.page]){view.innerHTML=pages[state.page]();return}
   const secs=state.sector?DATA.filter(s=>slug(s.n)===state.sector):DATA;
   const q=state.q;
@@ -1933,6 +1963,7 @@ if(darkMQ&&darkMQ.addEventListener)darkMQ.addEventListener('change',themeLabel);
 themeLabel();
 function fromHash(){
   const h=location.hash.slice(1);
+  if(h.startsWith('openers=')){const ok=opRead(h);try{history.replaceState(null,'','#openers')}catch(e){}state.page='openers';state.sector=null;render();if(ok)opGrid();return}
   if(PAGES.includes(h)){state.page=h;state.sector=null}
   else{state.page='sectors';state.sector=(h&&h!=='all-sectors'&&DATA.some(s=>slug(s.n)===h))?h:null}
   render();
