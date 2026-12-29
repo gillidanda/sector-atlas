@@ -1,0 +1,23 @@
+name: Split history (one time, branch only)
+on:
+  push:
+    branches: [research-splits]
+    paths: [get.py]
+permissions:
+  contents: write
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q yfinance pandas pyarrow
+      - run: python get.py
+      - run: |
+          git config user.name "price-bot"
+          git config user.email "price-bot@users.noreply.github.com"
+          git add splits.json yahoo.parquet
+          git commit -m "Split history"
+          git push
