@@ -1030,6 +1030,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.ge
    Shows the same stocks as the list (same period, same Min MCap, same count); "Show next 10" adds to both.
    A chart loads only when its card is near the screen and is unloaded when far away. */
 var GV=null,gvObs=null;
+/* Grid view can show TradingCharts or our own setup chart (setup.js) */
+let gvMode=store.get('gvmode','tc');function scLoad(){if(window.SetupChart)return Promise.resolve();return scLoad.p=scLoad.p||new Promise((ok,no)=>{const t=document.createElement('script');t.src='setup.js?d='+new Date().toISOString().slice(0,10);t.onload=ok;t.onerror=()=>{scLoad.p=null;no()};document.head.appendChild(t)})}
 const gvUrl=s=>'https://tradingcharts.co/terminal?symbol='+encodeURIComponent(s)+'&interval=1D';
 var THSEL=null,THGRP=false;   /* theme strip: chosen sub-sector, group-by-theme switch */
 /* a sub-group belongs to one main sector: the same name in two sectors is two groups */
@@ -1070,6 +1072,7 @@ function gvOpen(){
   gvFill(true);
 }
 function gvClose(){GS.sec=null;const o=document.getElementById('gvPop');if(!o)return;if(gvObs)gvObs.disconnect();o.remove();document.body.style.overflow='';const y=scrollY;render();scrollTo(0,y)}
+function scDraw(el){const day=el.closest('.gvc').querySelector('.gvd').value;scLoad().then(()=>SetupChart.draw(el,el.dataset.s,day||null)).catch(()=>{el.textContent='The chart did not load. Refresh the page once.'})}
 function gvFill(reset){
   const ov=document.getElementById('gvPop');if(!ov)return;
   const sec=GS.sec?gsSector(GS.sec):null;let k,all,n,headHTML;
@@ -1089,8 +1092,10 @@ function gvFill(reset){
   if(reset||!ov.querySelector('.gvg')){
     ov.innerHTML=headHTML||'<div class="gvh"><b>Top gainers · '+esc(PLAB[k]||k)+'</b><div class="pt" role="group" aria-label="Period">'+GK.map(p=>'<button type="button" data-gvp="'+p+'" aria-pressed="'+(p===k)+'">'+PLAB[p]+'</button>').join('')+'</div>'+
       (state.gmc?'<span class="sectag">Min MCap ₹'+Number(state.gmc).toLocaleString('en-IN')+' cr</span>':'')+retBox()+adrBox()+'<button type="button" class="gvx" data-gvclose="1" aria-label="Close grid view">✕ Close</button></div><div class="gvth" style="padding:4px 14px 0"></div><div class="gvg"></div><div class="gvf"></div>';
+    ov.querySelector('.gvx').insertAdjacentHTML('beforebegin','<div class="pt" role="group" aria-label="Chart type"><button type="button" data-gvmode="tc" aria-pressed="'+(gvMode==='tc')+'">TradingCharts</button><button type="button" data-gvmode="sc" aria-pressed="'+(gvMode==='sc')+'" title="Strength against Nifty, stage, tight days and volume signs. Updated once a day.">Setup chart</button></div>');
+    if(gvMode==='sc')ov.querySelector('.gvg').insertAdjacentHTML('beforebegin','<div class="gvlg" style="padding:8px 14px 0"></div>'),scLoad().then(()=>{const q=ov.querySelector('.gvlg');if(q)q.innerHTML=SetupChart.legend}).catch(()=>{});
     if(gvObs)gvObs.disconnect();
-    gvObs=new IntersectionObserver(es=>es.forEach(e=>{const f=e.target.querySelector('iframe');if(!f)return;
+    gvObs=new IntersectionObserver(es=>es.forEach(e=>{const sc=e.target.querySelector('.gvs');if(sc){if(e.isIntersecting&&!sc.dataset.on){sc.dataset.on='1';scDraw(sc)}return}const f=e.target.querySelector('iframe');if(!f)return;
       if(e.isIntersecting){if(!f.dataset.on){f.src=gvUrl(f.dataset.s);f.dataset.on='1'}}
       else if(f.dataset.on){f.src='about:blank';delete f.dataset.on}}),{root:ov,rootMargin:'700px 0px'});
   }
@@ -1099,7 +1104,7 @@ function gvFill(reset){
   for(let i=g.children.length;i<n;i++){
     const s=all[i][0],m=TK[s],isRg=isList(GS.sec),lt=GS.sec==='mv:list'?mvTxt:GS.sec==='op:list'?opTxt:rgTxt,sk=k==='rg'||k==='rt'||k==='mv'?'q':k,v=sec?gsVal(s,sk):PD[s][k];
     const d=document.createElement('article');d.className='gvc';
-    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(ADR&&ADR[s]!=null?' · ADR '+ADR[s].toFixed(1)+'%':'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+(isRg&&lt(s)?' · '+lt(s):'')+'</span><span class="rt"'+(isRg&&v<0?' style="color:var(--down)"':'')+'>'+(sec?PSH[sk]+' ':'')+(v==null?'–':fmtPct(v))+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><button type="button" class="gve" data-gver="'+esc(s)+'" aria-expanded="false">Earnings</button><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div><iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>';
+    d.innerHTML='<div class="gvt"><span class="rk">'+(i+1)+'</span>'+flagBtn(s)+'<b>'+esc(s)+'</b><span class="ss">'+esc(m?m.sub:'')+(ADR&&ADR[s]!=null?' · ADR '+ADR[s].toFixed(1)+'%':'')+(sec&&mcOf(s)!=null?' · MCap ₹'+Math.round(mcOf(s)).toLocaleString('en-IN')+' cr':'')+(isRg&&lt(s)?' · '+lt(s):'')+'</span><span class="rt"'+(isRg&&v<0?' style="color:var(--down)"':'')+'>'+(sec?PSH[sk]+' ':'')+(v==null?'–':fmtPct(v))+'</span><label class="gvdl" title="Type a past date to see this table as it stood that day">On <input type="date" class="gvd" data-s="'+esc(s)+'"'+(HX.min?' min="'+HX.min+'" max="'+HX.max+'"':'')+' aria-label="Check '+esc(s)+' on a past date"></label><button type="button" class="gve" data-gver="'+esc(s)+'" aria-expanded="false">Earnings</button><a href="'+gvUrl(s)+'" target="_blank" rel="noopener">Open ↗</a></div><div class="gvq"></div>'+(gvMode==='sc'?'<div class="gvs" data-s="'+esc(s)+'" style="min-height:320px;padding:0 8px 8px"></div>':'<iframe title="'+esc(s)+' chart" data-s="'+esc(s)+'"></iframe>');
     g.appendChild(d);gvObs.observe(d);
   }
   ov.querySelector('.gvf').innerHTML=!all.length?'<p class="empty">'+(sec&&GS.mc&&!isList(GS.sec)&&typeof FUND==='undefined'?'Loading company sizes…':'No stocks for this selection.')+'</p>':
@@ -1130,6 +1135,7 @@ async function hxTable(s,day){
 }
 async function gvDate(inp){
   const q=inp.closest('.gvc').querySelector('.gvq'),s=inp.dataset.s,day=inp.value;
+  {const c=inp.closest('.gvc').querySelector('.gvs');if(c&&c.dataset.on)scDraw(c)}   /* the setup chart stops at the chosen day */
   if(!day){q.innerHTML='';return}
   q.innerHTML='<p class="gvqn">Loading…</p>';
   const r=await hxTable(s,day);if(inp.value!==day)return;
@@ -1193,6 +1199,7 @@ function gvEarn(t){
   return h+'</table><div class="qf">₹ crore · Yahoo Finance + IndianAPI</div>';
 }
 function gvClick(e){
+  const gm=e.target.closest('[data-gvmode]');if(gm){if(gm.dataset.gvmode!==gvMode){gvMode=gm.dataset.gvmode;store.set('gvmode',gvMode);gvFill(true)}return}
   const ge=e.target.closest('[data-gver]');
   if(ge){const c=ge.closest('.gvc');let box=c.querySelector('.gvE');
     if(box){box.remove();ge.textContent='Earnings';ge.setAttribute('aria-expanded','false');return}

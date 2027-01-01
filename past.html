@@ -26,7 +26,7 @@ button{padding:0 16px;cursor:pointer;border-radius:22px}button[aria-pressed=true
 #card{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}#card h2{margin:0;font-size:24px;line-height:1.2}#card h2 a{color:var(--accent)}#card .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}#card .say{font-size:16px;color:var(--ink);margin:10px 0 14px}#card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px;margin:0}#card dt{font-size:13px;color:var(--muted)}#card dd{margin:0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}#card dd small{display:block;font-size:14px;font-weight:400;color:var(--muted)}</style>
 <div id="find"><input id="q" type="search" autocomplete="off" placeholder="Search a stock, for example HAL or Infosys" aria-label="Search a stock"><div id="sug" hidden></div></div>
 <section id="card" aria-label="Stock situation" hidden></section>
-<div class="bar" id="views" role="group" aria-label="Show"><button data-v="st">Stocks</button><button data-v="se">Sectors</button><button data-v="mo">Money flow</button></div>
+<div class="bar" id="views" role="group" aria-label="Show"><button data-v="st">Stocks</button><button data-v="se">Sectors</button><button data-v="mo">Money flow</button><button data-v="gr">▦ Grid view</button></div>
 <div class="bar" id="tabs"><button data-k="gap">Opening gain</button><button data-k="now">Gain at close</button><button data-k="so">Rise after open</button></div>
 <div class="bar"><label><b>MCap</b> ₹ <input id="mc" type="number" min="0" step="any" placeholder="any" aria-label="Lowest market cap in crore"> to <input id="mx" type="number" min="0" step="any" placeholder="any" aria-label="Highest market cap in crore"> cr</label>
 <label>Traded that day from ₹ <input id="tv" type="number" min="0" step="any" placeholder="any"> cr</label>
@@ -42,10 +42,13 @@ button{padding:0 16px;cursor:pointer;border-radius:22px}button[aria-pressed=true
 <div class="scroll" id="moT" hidden><table><thead><tr><th class="name"><button data-m="n">Sector</button></th><th><button data-m="net">Net, ₹ cr</button></th><th><button data-m="inn">In rising stocks</button></th><th><button data-m="out">In falling stocks</button></th><th><button data-m="tot">Total traded</button></th><th><button data-m="us">Of a usual day</button></th><th class="name">Most traded stock</th></tr></thead><tbody id="mrows"></tbody></table></div>
 <style>#moT td.name button{border:0;background:none;padding:0;min-height:0;border-radius:4px;font-weight:600;color:var(--accent);text-decoration:underline;text-align:left;white-space:normal}</style>
 <p id="mnote" class="note" hidden>This is an estimate. Only the money traded in each stock is known, not who bought or sold. So: Net = money traded in stocks that closed up, minus money traded in stocks that closed down. "Of a usual day" compares that day with the middle one of the 20 trading days before it. Tap a sector to see its stocks, most money first.</p>
+<style>#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:12px;margin-top:14px}#grid article{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}#grid h3{margin:0 0 8px;font-size:17px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}#grid h3 small{font-weight:400;font-size:13.5px;color:var(--muted)}#glg{margin-top:12px}#cch{margin-top:14px}</style>
+<div id="glg" hidden></div><div id="grid" hidden></div>
 <p id="snote" class="note" hidden>Each gain is the middle (median) stock of the sector, so one big mover cannot lift a whole sector. Small sectors swing more, so check the number of stocks. Tap a sector to see its stocks.</p>
 <button id="more" hidden>Show next 20</button>
 <p class="note">How each day looked after the market closed. Opening gain = that day's open against the close of the day before. It covers the stocks on Sector Atlas today, so companies that have left NSE since then are missing. Sectors are today's. Market cap is an estimate from today's number of shares, and money traded is the closing price × shares traded. Money amounts are corrected for later splits and bonus shares. Prices are adjusted for later splits and bonuses, so they can differ from what was on the screen that day; the gains are right. <b>!</b> marks a stock that opened more than 20.5% away from its last close: often a company split into two or a long trading halt, not a real move. Tap a name for its chart today. Tap a column heading to sort it. Not investment advice.</p>
 </main>
+<script src="setup.js"></script>
 <script type="module">{
 const $=i=>document.getElementById(i),F=['mc','tv','lo','hi','sec','mx'],live=new Map();
 let info=new Map(),site=new Map(),key='gap',asc=false,view='st',gk='now',ga=false,mk='net',ma=false,pick='',hi=0,shown=20,day='',days=[],syms=[],busy=0,loaded=false;
@@ -90,6 +93,7 @@ const rank=(L,g,r)=>L.filter(x=>g(x)>g(r)).length+1;
 function card(){
   const C=$('card');C.hidden=!pick;if(!pick)return;const i=info.get(pick),r=live.get(pick);
   const head=`<div class="top"><div><h2><a href="https://tradingcharts.co/terminal?symbol=${encodeURIComponent(pick)}" target="_blank" rel="noopener">${esc(pick)}</a></h2><p>${esc([i.n,i.sec,i.sub].filter(Boolean).join(' · '))}${r?.mc==null?'':' · MCap that day ₹'+f(r.mc,0)+' cr'}</p></div><button data-shut>Close</button></div>`;
+  const chart=()=>{const x=document.createElement('div');x.id='cch';C.append(x);SetupChart.draw(x,pick,day)};
   if(!r){C.innerHTML=head+`<p class="say">${busy?'Loading…':'No trade in this stock on '+nice(day)+', or it was not listed yet.'}</p>`;return}
   const L=[...live.values()],P=L.filter(x=>info.get(x.s).sec===i.sec),a=sum(L),b=sum(P),fa=flow(L),fb=flow(P);
   const by=new Map();for(const x of L){const n=info.get(x.s).sec;by.has(n)?by.get(n).push(x):by.set(n,[x])}
@@ -105,20 +109,28 @@ function card(){
     d('Rank by gain',`${f(n1,0)} of ${f(L.length,0)}`,`in its sector: ${n2} of ${P.length}`)+
     d('Money traded',`₹${f(r.v)} cr`,`rank ${f(n3,0)} of ${f(L.length,0)} by money`)+d('Of a usual day',us==null?'–':f(us,0)+'%',r.u?`usual day ₹${f(r.u)} cr`:'usual day not known')+
     d('Its sector',esc(i.sec),`rank ${sr} of ${G.length} by gain, ${b.u} of ${b.c} stocks up`)+d('Sector money, net',cr(fb.net)+' cr',`₹${c0(fb.tot)} cr traded in the sector`)+'</dl>';
+  chart();
 }
 function choose(s){pick=s;$('q').value='';$('sug').hidden=true;card()}
+const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);SetupChart.draw(e.target,e.target.dataset.s,day)}}),{rootMargin:'600px 0px'});
+function grid(L){ // charts that stop at the chosen day, in the order of the Stocks list
+  const G=$('grid'),W=L.slice(0,shown),key2=day+W.map(r=>r.s).join();$('glg').innerHTML||($('glg').innerHTML=SetupChart.legend);if(G.dataset.k===key2&&G.firstChild)return;G.dataset.k=key2;
+  G.innerHTML=W.map((r,n)=>`<article><h3><span>${n+1}. ${esc(r.s)}</span><small>${esc(info.get(r.s).sub||info.get(r.s).sec)} · opened ${pc(r.gap)} · closed ${pc(r.now)} · ₹${f(r.v)} cr</small></h3><div data-s="${esc(r.s)}" style="min-height:300px"></div></article>`).join('')||'<p>No stock fits these filters. Clear a box to see more.</p>';
+  G.querySelectorAll('[data-s]').forEach(x=>seen.observe(x));
+}
 function draw(){
   card();
-  const se=view!=='st';document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
-  $('stT').hidden=se;$('seT').hidden=$('snote').hidden=view!=='se';$('moT').hidden=$('mnote').hidden=view!=='mo';if(!se)$('all').hidden=true;$('sec').closest('label').hidden=se;document.querySelectorAll('#tabs [data-k]').forEach(b=>b.hidden=se);
+  const gr=view==='gr',se=view==='se'||view==='mo';document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  $('stT').hidden=se||gr;$('grid').hidden=$('glg').hidden=!gr;if(!gr)$('grid').textContent='';$('seT').hidden=$('snote').hidden=view!=='se';$('moT').hidden=$('mnote').hidden=view!=='mo';if(!se)$('all').hidden=true;$('sec').closest('label').hidden=se;document.querySelectorAll('#tabs [data-k]').forEach(b=>b.hidden=se);
   if(view==='se')sectors();if(view==='mo')money();
   document.querySelectorAll('#tabs [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===key));
   document.querySelectorAll('[data-h]').forEach(b=>{const on=b.dataset.h===key,t=b.closest('th');b.textContent=b.textContent.replace(/ [↓↑]$/,'')+(on?asc?' ↑':' ↓':'');b.title=on?'Press to turn the order around':'Sort by this column';on?t.setAttribute('aria-sort',asc?'ascending':'descending'):t.removeAttribute('aria-sort')});
   const L=list();
-  $('rows').innerHTML=L.slice(0,shown).map(r=>{const i=info.get(r.s);return `<tr><td class="name"><a href="https://tradingcharts.co/terminal?symbol=${encodeURIComponent(r.s)}" target="_blank" rel="noopener">${esc(r.s)}</a><small>${esc(i.sec)}</small></td><td>${Math.abs(r.gap)>20.5?'<b title="Unusual jump, see the note below">!</b> ':''}<b>${pc(r.gap)}</b></td><td>${pc(r.now)}</td><td>${pc(r.so)}</td><td>${f(r.pc)}</td><td>${f(r.o)}</td><td>${f(r.p)}</td><td>${f(r.v)}</td><td>${r.u?f(r.v/r.u*100,0)+'%':'–'}</td><td>${r.mc==null?'–':f(r.mc,0)}</td></tr>`}).join('')||(live.size?'<tr><td class="name" colspan="10">No stock fits these filters. Clear a box to see more.</td></tr>':'');
+  if(gr)grid(L);
+  $('rows').innerHTML=(gr?[]:L.slice(0,shown)).map(r=>{const i=info.get(r.s);return `<tr><td class="name"><a href="https://tradingcharts.co/terminal?symbol=${encodeURIComponent(r.s)}" target="_blank" rel="noopener">${esc(r.s)}</a><small>${esc(i.sec)}</small></td><td>${Math.abs(r.gap)>20.5?'<b title="Unusual jump, see the note below">!</b> ':''}<b>${pc(r.gap)}</b></td><td>${pc(r.now)}</td><td>${pc(r.so)}</td><td>${f(r.pc)}</td><td>${f(r.o)}</td><td>${f(r.p)}</td><td>${f(r.v)}</td><td>${r.u?f(r.v/r.u*100,0)+'%':'–'}</td><td>${r.mc==null?'–':f(r.mc,0)}</td></tr>`}).join('')||(live.size?'<tr><td class="name" colspan="10">No stock fits these filters. Clear a box to see more.</td></tr>':'');
   const on=F.some(i=>$(i).value!==''&&!(se&&i==='sec')),W=se?list(true):L;$('fil').hidden=!on||!live.size;
   $('fil').firstChild.textContent=`Filters are on: ${f(W.length,0)} of ${f(live.size,0)} stocks fit`+($('sec').value&&!se?`, only ${$('sec').value}`:'')+'.';
-  $('more').hidden=se||L.length<=shown;$('more').textContent=`Show next 20 (${Math.min(shown,L.length)} of ${L.length} shown)`;
+  $('more').hidden=se||L.length<=shown;$('more').textContent=`Show next ${gr?10:20} (${Math.min(shown,L.length)} of ${L.length} shown)`;
 }
 function say(t){$('status').textContent=t}
 const nice=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -145,25 +157,25 @@ async function open(want,set=true){
 }
 let wait=0;$('date').onchange=()=>{clearTimeout(wait);wait=setTimeout(()=>{const v=$('date').value;if(/^(19|20)\d\d-/.test(v))open(v,false)},700)};   // let a typed date be finished first
 $('prev').onclick=()=>open(days[Math.max(0,near(day)-1)]);$('next').onclick=()=>open(days[Math.min(days.length-1,near(day)+1)]);
-$('tabs').onclick=e=>{const k=e.target.dataset?.k;if(k){key=k;asc=false;shown=20;save();draw()}};
-document.querySelector('thead').onclick=e=>{const k=e.target.dataset?.h;if(k){if(k===key)asc=!asc;else{key=k;asc=k==='s'}shown=20;save();draw()}};
+$('tabs').onclick=e=>{const k=e.target.dataset?.k;if(k){key=k;asc=false;shown=view==='gr'?10:20;save();draw()}};
+document.querySelector('thead').onclick=e=>{const k=e.target.dataset?.h;if(k){if(k===key)asc=!asc;else{key=k;asc=k==='s'}shown=view==='gr'?10:20;save();draw()}};
 $('q').oninput=()=>{hi=0;suggest()};$('q').onfocus=()=>{if($('q').value.trim())suggest()};
 $('q').onkeydown=e=>{const M=match();if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+M.length)%(M.length||1);suggest()}else if(e.key==='Enter'&&M[hi]){choose(M[hi].s)}else if(e.key==='Escape')$('sug').hidden=true};
 $('sug').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)choose(b.dataset.pick)};
 document.addEventListener('click',e=>{if(!e.target.closest('#find'))$('sug').hidden=true});
 $('card').onclick=e=>{if('shut' in e.target.dataset){pick='';card()}};
-$('views').onclick=e=>{const v=e.target.dataset?.v;if(!v)return;view=v;save();draw()};
-$('seT').onclick=e=>{const g=e.target.dataset?.g,n=e.target.dataset?.sec;if(g){if(g===gk)ga=!ga;else{gk=g;ga=g==='n'}draw()}else if(n){$('sec').value=n;view='st';key='now';asc=false;shown=20;save();draw();frameElement?.scrollIntoView()}};
-$('moT').onclick=e=>{const g=e.target.dataset?.m,n=e.target.dataset?.sec;if(g){if(g===mk)ma=!ma;else{mk=g;ma=g==='n'}draw()}else if(n){$('sec').value=n;view='st';key='v';asc=false;shown=20;save();draw();frameElement?.scrollIntoView()}};
-$('clr').onclick=()=>{F.forEach(i=>$(i).value='');shown=20;save();draw()};
-$('more').onclick=()=>{shown+=20;draw()};
-F.forEach(i=>$(i).addEventListener('input',()=>{shown=20;save();draw()}));
+$('views').onclick=e=>{const v=e.target.dataset?.v;if(!v)return;view=v;shown=v==='gr'?10:20;save();draw()};
+$('seT').onclick=e=>{const g=e.target.dataset?.g,n=e.target.dataset?.sec;if(g){if(g===gk)ga=!ga;else{gk=g;ga=g==='n'}draw()}else if(n){$('sec').value=n;view='st';key='now';asc=false;shown=view==='gr'?10:20;save();draw();frameElement?.scrollIntoView()}};
+$('moT').onclick=e=>{const g=e.target.dataset?.m,n=e.target.dataset?.sec;if(g){if(g===mk)ma=!ma;else{mk=g;ma=g==='n'}draw()}else if(n){$('sec').value=n;view='st';key='v';asc=false;shown=view==='gr'?10:20;save();draw();frameElement?.scrollIntoView()}};
+$('clr').onclick=()=>{F.forEach(i=>$(i).value='');shown=view==='gr'?10:20;save();draw()};
+$('more').onclick=()=>{shown+=view==='gr'?10:20;draw()};
+F.forEach(i=>$(i).addEventListener('input',()=>{shown=view==='gr'?10:20;save();draw()}));
 const bust='?d='+new Date().toISOString().slice(0,13),J=u=>fetch(u+bust).then(r=>{if(!r.ok)throw 0;return r.json()});
 try{
   [days,syms,extra]=await Promise.all([J('data/past/days.json'),J('data/past/symbols.json'),J('data/past/shares.json')]);
   for(const [s,t] of Object.entries(parent.TK))info.set(s,{s,sec:t.sec,sub:t.sub,n:extra.names[s]||''});
   $('sec').append(...[...new Set([...info.values()].map(x=>x.sec))].sort().map(s=>new Option(s,s)));
-  let last='';try{const v=JSON.parse(localStorage.sapast||'null');if(v){key=document.querySelector(`[data-h="${v[0]}"]`)?v[0]:'gap';asc=v[6]===true;view=['se','mo'].includes(v[7])?v[7]:'st';F.slice(0,5).forEach((i,n)=>$(i).value=v[n+1]??'');$('mx').value=v[8]??'';last=v[9]||''}}catch{}
+  let last='';try{const v=JSON.parse(localStorage.sapast||'null');if(v){key=document.querySelector(`[data-h="${v[0]}"]`)?v[0]:'gap';asc=v[6]===true;view=['se','mo','gr'].includes(v[7])?v[7]:'st';F.slice(0,5).forEach((i,n)=>$(i).value=v[n+1]??'');$('mx').value=v[8]??'';last=v[9]||''}}catch{}
   $('date').max=days[days.length-1];await open(last||days[days.length-1]);
 }catch(e){say('The past days did not load. Refresh the page once.')}
 new ResizeObserver(()=>{try{frameElement.style.height=Math.max(700,document.body.scrollHeight+4)+'px'}catch(e){}}).observe(document.body);

@@ -148,7 +148,7 @@ jobs:
           # Add each output on its own, so one missing file can't stop the others from being saved
           for f in perf.js fund.js data/fund.json setups.js indices.js data/nse_index_hist.json data/adr.json data/adr_hist.json data/emas.json data/ranges.json data/days.json data/movers.json data/nse-daily data/backup_check.json data/float.json \
                    data/index_members.json rotation.js orbit.js data/ianapi.json earnings.js \
-                   data/earnings_hist.json staircase.js report.js index.html data/past data/nse_seen.json data/new_listings.json nse-data hist; do
+                   data/earnings_hist.json staircase.js report.js index.html data/past data/bars data/nse_seen.json data/new_listings.json nse-data hist; do
             [ -e "$f" ] && git add "$f"
           done
           git diff --cached --quiet && exit 0
