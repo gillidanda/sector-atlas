@@ -4,8 +4,10 @@
 Each evening, before the price update:
   1. Read Dhan's public instrument list (no login) and collect every NSE equity symbol in the EQ/BE series.
   2. Symbols not seen on any earlier day are new listings. (The first run only records what exists today.)
-  3. Each new symbol is checked on IndianAPI (one request): real companies come back with a name and an
-     industry; ETFs, bonds and the like don't, and are skipped.
+  3. Only companies are added: the symbol must be in NSE's own list of listed companies (EQUITY_L.csv), which has no
+     ETFs, bonds or rights. If that file can't be read, IndianAPI must know the symbol or it must trade as EQ/BE.
+     IndianAPI (one request each) gives the industry. New symbols go first; what is left of the nightly limit goes to
+     the stocks still waiting for an industry, longest-waiting first. Over the limit a new stock is added anyway.
   4. The company goes into the "New listings" sector as a Smallcap until its size is known. From then on every
      page treats it like any other stock.
   5. Grouping by similar stocks: the stocks already on the site that share its IndianAPI industry label
@@ -43,7 +45,7 @@ IANAPI = ROOT / "data" / "ianapi.json"
 GRADUATE_DAYS = 365     # days in New listings before moving into the main sector
 MIN_PEERS = 2           # a group needs at least this many stocks with the same industry label
 MIN_SHARE = 0.4         # ... and at least this share of them
-SKIP = re.compile(r"(ETF|BEES|IETF|NIFTY|SENSEX|LIQUID|GOLD|SILVER|^SGB|^NCD|^MAFANG|^MON100|INAV)", re.I)
+SKIP = re.compile(r"(ETF|BEES|IETF|NIFTY|SENSEX|LIQUID|GOLD|SILVER|^SGB|^NCD|^MAFANG|^MON100|INAV|-RE\d*$)", re.I)
 
 
 def log(m):
@@ -89,6 +91,22 @@ def bhav_eq():
             if len(row) > 1 and row[1].strip() in ("EQ", "BE"):
                 out.add(row[0].strip())
     return out
+
+
+def companies():
+    """{symbol: company name} from NSE's list of listed companies, {} if it can't be read."""
+    try:
+        import update_indices as ui
+        r = requests.get("https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv", headers=ui.NSE_UA, timeout=40)
+        r.raise_for_status()
+        rows = list(csv.reader(io.StringIO(r.text)))
+        out = {x[0].strip(): x[1].strip() for x in rows[1:] if len(x) > 2}
+        if rows[0][0].strip() == "SYMBOL" and len(out) > 1000:
+            return out
+        log("NSE company list looks incomplete")
+    except Exception as e:
+        log(f"NSE company list not available ({type(e).__name__})")
+    return {}
 
 
 def ia_lookup(s, key):
@@ -182,35 +200,38 @@ def main():
         sub["x"].append([sym, "S"])
         sub["x"].sort()
 
-    # 1. stocks added earlier with industry pending: ask IndianAPI again
-    if key:
-        for s, v in added.items():
-            if not v.get("pending") or calls >= MAX_NEW:
-                continue
-            name, ind = ia_lookup(s, key)
-            calls += 1
-            if ind:
-                v.update(ind=ind, name=name or v.get("name"), pending=False)
-                changed = True
-                log(f"{s}: industry found ({ind})")
-
-    # 2. new symbols
+    # 1. new symbols
+    firms = companies() if new else {}
     for s in new:
+        if firms and s not in firms:
+            log(f"{s}: not in NSE's list of companies (ETF, rights etc.): not added")
+            continue                             # stays unseen: looked at again tomorrow, costs nothing
         name, ind = None, None
         if key and calls < MAX_NEW:
             name, ind = ia_lookup(s, key)
             calls += 1
-        elif key:
-            continue          # over today's lookup limit: stays unseen, tried next run
-        if not ind and s not in bhav:
-            log(f"{s}: not on IndianAPI and not an EQ share in the NSE file (ETF, bond etc.): skipped")
-            done.add(s)
+        if not firms and (re.search(r"\b(ETF|Fund|Index)\b", name or "", re.I) or (not ind and s not in bhav)):
+            log(f"{s}: not known as a company: skipped")
             continue
+        name = name or re.sub(r"\s+(Limited|Ltd\.?)$", "", firms.get(s, ""), flags=re.I) or None
         put(s, PENDING)
         added[s] = {"d": date.today().isoformat(), "ind": ind, "name": name, "pending": not ind}
         done.add(s)
         changed = True
         log(f"Added {s} ({name or '?'}) to {SECTOR}")
+    # 2. stocks added earlier with industry pending: ask IndianAPI again
+    if key:
+        for s, v in sorted(added.items(), key=lambda x: x[1].get("tried", "")):
+            if not v.get("pending") or s in done or calls >= MAX_NEW:
+                continue
+            name, ind = ia_lookup(s, key)
+            calls += 1
+            v["tried"] = date.today().isoformat()
+            changed = True
+            if ind:
+                v.update(ind=ind, name=name or v.get("name"), pending=False)
+                log(f"{s}: industry found ({ind})")
+
     # 3. group each listing with similar stocks; after GRADUATE_DAYS move it into the main sector
     peers = peer_groups(data)
     where = {t[0]: (sec["n"], sub["n"], t) for sec in data for sub in sec["s"] for t in sub["x"]}

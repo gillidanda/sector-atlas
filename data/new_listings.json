@@ -148,9 +148,11 @@
   "ind": "Misc. Capital Goods",
   "name": "Maharashtra Scooters",
   "pending": false,
-  "note": "added by hand from NSE files; first day in files",
-  "sec": "Industrials",
-  "grp": "Industrial Machinery & Engines"
+  "note": "new symbol of MAHSCOOTER",
+  "sec": "Financials",
+  "grp": "Investment & Holding Companies",
+  "fixed": true,
+  "moved": "2027-01-01"
  },
  "RAJCC": {
   "d": "2026-12-08",
@@ -275,5 +277,95 @@
   "name": null,
   "pending": true,
   "note": "added by hand from NSE files; first day in files"
+ },
+ "SVATANTRA": {
+  "d": "2026-12-23",
+  "ind": null,
+  "name": "Svatantra Microfin",
+  "pending": true,
+  "sec": "Financials",
+  "grp": "Gold Loan & Microfinance",
+  "fixed": true
+ },
+ "SILLVERTON": {
+  "d": "2026-12-23",
+  "ind": null,
+  "name": "Sillverton Industries",
+  "pending": true,
+  "sec": "Building Materials",
+  "grp": "Paper & Paperboard",
+  "fixed": true
+ },
+ "CARLINDIA": {
+  "d": "2026-12-24",
+  "ind": null,
+  "name": "Carlsberg India",
+  "pending": true,
+  "sec": "FMCG",
+  "grp": "Alcoholic Beverages",
+  "fixed": true
+ },
+ "HOTELPOLO": {
+  "d": "2026-12-24",
+  "ind": null,
+  "name": "Hotel Polo Towers",
+  "pending": true,
+  "sec": "Services",
+  "grp": "Hotels & Hospitality",
+  "fixed": true
+ },
+ "UJINPHARMA": {
+  "d": "2026-12-24",
+  "ind": null,
+  "name": "Ujin Pharma",
+  "pending": true,
+  "sec": "Services",
+  "grp": "Trading & Distribution",
+  "fixed": true
+ },
+ "APPLCONTNR": {
+  "d": "2026-12-24",
+  "ind": null,
+  "name": "APPL Containers",
+  "pending": true,
+  "sec": "Industrials",
+  "grp": "Rail & Heavy Engineering",
+  "fixed": true
+ },
+ "ANJALILAB": {
+  "d": "2026-12-28",
+  "ind": null,
+  "name": "Anjali LabTech",
+  "pending": true,
+  "sec": "Consumer Discretionary",
+  "grp": "Jewellery",
+  "fixed": true
+ },
+ "SUPREET": {
+  "d": "2026-12-30",
+  "ind": null,
+  "name": "Supreet Chemicals",
+  "pending": true,
+  "sec": "Chemicals",
+  "grp": "Specialty Chemicals",
+  "fixed": true
+ },
+ "SDE": {
+  "d": "2026-12-30",
+  "ind": null,
+  "name": "Sagar Defence Engineering",
+  "pending": true,
+  "sec": "Aerospace & Defence",
+  "grp": "Defence Electronics & Systems",
+  "fixed": true
+ },
+ "KBUILD": {
+  "d": "2026-12-30",
+  "ind": null,
+  "name": "Krishna Buildspace",
+  "pending": true,
+  "sec": "Realty",
+  "grp": "Construction & EPC Contractors",
+  "fixed": true
  }
 }

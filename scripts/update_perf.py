@@ -349,6 +349,17 @@ def main():
             got = {**nse_backup.series(tickers), **got}
         except Exception as e:
             print(f"NSE backup not available ({type(e).__name__}: {e}), using Yahoo.")
+    else:                               # a new symbol has only its own few days at Dhan: take the older ones from the backup
+        try:
+            import nse_backup
+            new = [t for t in nse_backup.RENAMED if t in tickers and len(got.get(t, [()])[0]) < 250]
+            bars = nse_backup.candles(new, ask_yahoo=False) if new else {}
+            if bars:
+                OHLC.update(bars)
+                got.update({t: (x["c"], x["v"]) for t, x in bars.items()})
+                pd.to_pickle(OHLC, OHLC_FILE)
+        except Exception as e:
+            print(f"Older prices of renamed stocks not available ({type(e).__name__}: {e})")
     todo = [t for t in tickers if t not in got]
     for i in range(0, len(todo), BATCH):  # Yahoo for whatever Dhan did not return
         got.update(fetch(todo[i:i + BATCH]))

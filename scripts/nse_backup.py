@@ -35,6 +35,7 @@ BHAV = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{}.c
 SERIES = ("EQ", "BE", "BZ", "RR")     # RR = REITs (Embassy, Brookfield, Bagmane)
 RATIOS = (1.5, 5 / 3, 2, 2.5, 3, 4, 5, 6, 7.5, 10, 11, 15, 20, 25, 50, 100)
 COLS = ["o", "h", "l", "c", "v", "prev"]
+RENAMED = {"TCIEXG": "TCIEXP"}        # new symbol: old symbol, so the older candles are still found
 
 
 def log(m):
@@ -172,7 +173,9 @@ def candles(tickers, days=600, cut=None, ask_yahoo=True):
     if not files:
         raise RuntimeError(f"no saved history in {BASE}")
     b = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
-    b = b[b["sym"].isin(want)]
+    old = {o: n for n, o in RENAMED.items() if n in want}
+    b["sym"] = b["sym"].replace(old)
+    b = b[b["sym"].isin(want)].drop_duplicates(["sym", "date"], keep="last")
     if cut is not None:
         b = b[b["date"] <= cut]
     base_end = b["date"].max()
@@ -189,10 +192,12 @@ def candles(tickers, days=600, cut=None, ask_yahoo=True):
     except Exception:
         known = {}
     ask, add = [60 if ask_yahoo else 0], {}
-    new = new_days(base_end)
+    saved = set(bars)                                # a stock the saved history lacks (new listing): also its days before that
+    new = new_days(base_end - pd.Timedelta(days=40))
     last = {s: float(x["c"].iloc[-1]) for s, x in bars.items()}
     for d, x in new.items():
-        x = x[x.index.isin(want)]
+        x = x.rename(index=old)
+        x = x[x.index.isin(want if d > base_end else want - saved)]
         for s, o, h, l, c, v in zip(x.index, x["o"], x["h"], x["l"], x["c"], x["v"]):
             if s in last:
                 k = split_on(s, d, last[s], o, known, ask)
@@ -211,7 +216,7 @@ def candles(tickers, days=600, cut=None, ask_yahoo=True):
         f.write_text(json.dumps(dict(sorted(known.items())), indent=0))
     end = max(new, default=base_end)
     frm = end - pd.Timedelta(days=days)
-    log(f"NSE backup: {len(bars)} stocks to {end.date()} ({len(new)} days after the saved history)")
+    log(f"NSE backup: {len(bars)} stocks to {end.date()} ({sum(d > base_end for d in new)} days after the saved history)")
     return {s: x[x.index >= frm] for s, x in bars.items() if len(x[x.index >= frm])}
 
 
