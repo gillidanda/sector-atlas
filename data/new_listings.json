@@ -265,14 +265,16 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "VERITASFIN": {
   "d": "2026-12-16",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "KRISHNAGVK": {
   "d": "2026-12-17",
@@ -290,7 +292,8 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "SVATANTRA": {
   "d": "2026-12-23",
@@ -299,7 +302,8 @@
   "pending": true,
   "sec": "Financials",
   "grp": "Gold Loan & Microfinance",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "SILLVERTON": {
   "d": "2026-12-23",
@@ -308,7 +312,8 @@
   "pending": true,
   "sec": "Building Materials",
   "grp": "Paper & Paperboard",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "CARLINDIA": {
   "d": "2026-12-24",
@@ -317,7 +322,8 @@
   "pending": true,
   "sec": "FMCG",
   "grp": "Alcoholic Beverages",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "HOTELPOLO": {
   "d": "2026-12-24",
@@ -326,7 +332,8 @@
   "pending": true,
   "sec": "Services",
   "grp": "Hotels & Hospitality",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "UJINPHARMA": {
   "d": "2026-12-24",
@@ -335,7 +342,8 @@
   "pending": true,
   "sec": "Services",
   "grp": "Trading & Distribution",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "APPLCONTNR": {
   "d": "2026-12-24",
@@ -344,7 +352,8 @@
   "pending": true,
   "sec": "Industrials",
   "grp": "Rail & Heavy Engineering",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "ANJALILAB": {
   "d": "2026-12-28",
@@ -353,7 +362,8 @@
   "pending": true,
   "sec": "Consumer Discretionary",
   "grp": "Jewellery",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "SUPREET": {
   "d": "2026-12-30",
@@ -362,7 +372,8 @@
   "pending": true,
   "sec": "Chemicals",
   "grp": "Specialty Chemicals",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "SDE": {
   "d": "2026-12-30",
@@ -371,7 +382,8 @@
   "pending": true,
   "sec": "Aerospace & Defence",
   "grp": "Defence Electronics & Systems",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "KBUILD": {
   "d": "2026-12-30",
@@ -380,12 +392,14 @@
   "pending": true,
   "sec": "Realty",
   "grp": "Construction & EPC Contractors",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "TITANSEC": {
   "d": "2027-01-01",
   "ind": null,
   "name": "Titan Securities",
-  "pending": true
+  "pending": true,
+  "tried": "2027-01-01"
  }
 }
