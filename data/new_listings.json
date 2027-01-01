@@ -22,7 +22,8 @@
   "pending": true,
   "sec": "Consumer Discretionary",
   "grp": "Home Appliances & Consumer Durables",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "PRISMOYO": {
   "d": "2026-12-18",
@@ -31,7 +32,8 @@
   "pending": true,
   "sec": "Services",
   "grp": "Hotels & Hospitality",
-  "fixed": true
+  "fixed": true,
+  "tried": "2027-01-01"
  },
  "NSE": {
   "d": "2026-12-20",
@@ -75,7 +77,8 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "MITSU": {
   "d": "2026-11-25",
@@ -100,7 +103,8 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "MROTEK": {
   "d": "2026-11-26",
@@ -127,21 +131,24 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "HEGRAPHITE": {
   "d": "2026-11-27",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "FOODLINK": {
   "d": "2026-12-03",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "BAJAJNIV": {
   "d": "2026-12-08",
@@ -166,14 +173,16 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "SWARA": {
   "d": "2026-12-09",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "ENCUBE": {
   "d": "2026-12-10",
@@ -216,35 +225,40 @@
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "TIERAMET": {
   "d": "2026-12-11",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "GUJVICTORY": {
   "d": "2026-12-14",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "MILEGEARS": {
   "d": "2026-12-15",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "MEHTAHITEC": {
   "d": "2026-12-15",
   "ind": null,
   "name": null,
   "pending": true,
-  "note": "added by hand from NSE files; first day in files"
+  "note": "added by hand from NSE files; first day in files",
+  "tried": "2027-01-01"
  },
  "INCRDFIN": {
   "d": "2026-12-16",
@@ -367,5 +381,11 @@
   "sec": "Realty",
   "grp": "Construction & EPC Contractors",
   "fixed": true
+ },
+ "TITANSEC": {
+  "d": "2027-01-01",
+  "ind": null,
+  "name": "Titan Securities",
+  "pending": true
  }
 }
